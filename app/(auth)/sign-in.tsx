@@ -1,16 +1,15 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { StyleSheet } from "react-native";
 import { router } from "expo-router";
 
 import { useT } from "@/lib/i18n/locale-context";
-import { colors, fonts } from "@/lib/theme";
+import { colors } from "@/lib/theme";
 import { queryClient } from "@/lib/query-client";
 import { accountKindKey } from "@/hooks/use-account-kind";
 import { supabase } from "@/services/supabase";
 import { signIn } from "@/services/api/auth";
-import { LanguageMenu } from "@/components/features/account/language-menu";
+import { AuthFrame, AuthHeading, SwitchLink } from "@/components/ui/auth-frame";
 import { TextField } from "@/components/ui/text-field";
-import { KEYBOARD_BEHAVIOR, useKeyboardOffset } from "@/components/ui/keyboard-screen";
 import { PrimaryButton } from "@/components/ui/primary-button";
 import { Text } from "@/components/ui/text";
 
@@ -28,7 +27,6 @@ import { Text } from "@/components/ui/text";
 export default function SignInScreen() {
   const [email, setEmail] = useState("");
   const t = useT();
-  const keyboardOffset = useKeyboardOffset();
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,101 +51,65 @@ export default function SignInScreen() {
     router.push({ pathname: "/(auth)/forgot-password", params: { email: email.trim() } });
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={KEYBOARD_BEHAVIOR}
-      keyboardVerticalOffset={keyboardOffset}
-    >
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.hero}>
-          <Text style={styles.title}>{t("signIn.title")}</Text>
-          <Text style={styles.subtitle}>{t("signIn.subtitle")}</Text>
-        </View>
+    <AuthFrame legal>
+      <AuthHeading title={t("signIn.title")} accent={t("signIn.titleAccent")} />
 
-        <TextField
-          label={t("common.email")}
-          value={email}
-          onChangeText={(text) => {
-            setEmail(text);
-            setError(null);
-          }}
-          placeholder={t("common.emailPlaceholder")}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
-        <TextField
-          label={t("common.password")}
-          value={password}
-          onChangeText={(text) => {
-            setPassword(text);
-            setError(null);
-          }}
-          placeholder={t("signIn.passwordPlaceholder")}
-          secureTextEntry
-          returnKeyType="go"
-          onSubmitEditing={submit}
-        />
+      <TextField
+        label={t("common.email")}
+        value={email}
+        onChangeText={(text) => {
+          setEmail(text);
+          setError(null);
+        }}
+        placeholder={t("common.emailPlaceholder")}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="email"
+        textContentType="emailAddress"
+      />
+      <TextField
+        label={t("common.password")}
+        labelAction={{ label: t("signIn.forgot"), onPress: forgotPassword }}
+        value={password}
+        onChangeText={(text) => {
+          setPassword(text);
+          setError(null);
+        }}
+        placeholder={t("signIn.passwordPlaceholder")}
+        secureTextEntry
+        autoComplete="current-password"
+        textContentType="password"
+        returnKeyType="go"
+        onSubmitEditing={submit}
+      />
 
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      {error ? (
+        <Text style={styles.errorText} accessibilityRole="alert">
+          {error}
+        </Text>
+      ) : null}
 
-        <PrimaryButton
-          label={t("signIn.submit")}
-          loading={loading}
-          disabled={!email.trim() || !password}
-          onPress={submit}
-        />
+      <PrimaryButton
+        label={t("signIn.submit")}
+        loading={loading}
+        disabled={!email.trim() || !password}
+        onPress={submit}
+      />
 
-        <Pressable onPress={forgotPassword} hitSlop={8} accessibilityRole="button">
-          <Text style={styles.link}>{t("signIn.forgot")}</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => router.push("/(auth)/create-account")}
-          hitSlop={8}
-          accessibilityRole="button"
-        >
-          <Text style={styles.link}>{t("signIn.create")}</Text>
-        </Pressable>
-        <LanguageMenu />
-      </ScrollView>
-    </KeyboardAvoidingView>
+      <SwitchLink
+        question={t("signIn.newHere")}
+        action={t("signIn.create")}
+        onPress={() => router.push("/(auth)/create-account")}
+      />
+    </AuthFrame>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-    backgroundColor: colors.sand,
-  },
-  content: {
-    flexGrow: 1,
-    justifyContent: "center",
-    padding: 24,
-    gap: 16,
-  },
-  hero: {
-    marginBottom: 8,
-    gap: 8,
-  },
-  title: {
-    fontSize: 28,
-    fontFamily: fonts.displayBold,
-    color: colors.pineTeal,
-  },
-  subtitle: {
-    fontSize: 15,
-    lineHeight: 22,
-    color: colors.mutedInk,
-  },
   errorText: {
     fontSize: 13,
+    lineHeight: 19,
     color: colors.terracottaInk,
-  },
-  link: {
-    textAlign: "center",
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.pineTeal,
-    textDecorationLine: "underline",
   },
 });

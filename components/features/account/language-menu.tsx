@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 import { colors } from "@/lib/theme";
-import { LOCALES, localeLabel } from "@/lib/i18n/locales";
+import { LOCALES, localeChipCode, localeLabel } from "@/lib/i18n/locales";
 import { useLocale, useT } from "@/lib/i18n/locale-context";
 import { Text } from "@/components/ui/text";
 
@@ -12,14 +12,20 @@ import { Text } from "@/components/ui/text";
  * place rather than as a dialog, so hardware Back never has a sheet to close.
  * Each option is written in its own language. `onOpen` lets a screen bring
  * the opened list into view when the menu sits at its bottom (QA staging-1103 F3).
+ * `variant="chip"` is the sign-in frame's top-right chip (translate icon and the
+ * language code, "EN"); its list drops down over the screen from the chip.
  */
-export function LanguageMenu({ onOpen }: { onOpen?: () => void } = {}) {
+export function LanguageMenu({
+  onOpen,
+  variant = "inline",
+}: { onOpen?: () => void; variant?: "inline" | "chip" } = {}) {
   const { locale, setLocale } = useLocale();
   const t = useT();
   const [open, setOpen] = useState(false);
+  const chip = variant === "chip";
 
   return (
-    <View style={styles.wrap}>
+    <View style={chip ? styles.chipWrap : styles.wrap}>
       <Pressable
         onPress={() => {
           if (!open && onOpen) requestAnimationFrame(onOpen);
@@ -29,16 +35,29 @@ export function LanguageMenu({ onOpen }: { onOpen?: () => void } = {}) {
         accessibilityState={{ expanded: open }}
         accessibilityLabel={t("language.current", { language: localeLabel(locale) })}
         hitSlop={8}
-        style={styles.toggle}
+        style={chip ? styles.chip : styles.toggle}
       >
-        <Ionicons name="language-outline" size={18} color={colors.pineTeal} />
-        <Text style={styles.toggleText}>
-          {t("language.current", { language: localeLabel(locale) })}
-        </Text>
-        <Ionicons name={open ? "chevron-up" : "chevron-down"} size={16} color={colors.mutedInk} />
+        {chip ? (
+          <>
+            <Ionicons name="language" size={18} color={colors.cardCream} />
+            <Text style={styles.chipText}>{localeChipCode(locale)}</Text>
+          </>
+        ) : (
+          <>
+            <Ionicons name="language-outline" size={18} color={colors.pineTeal} />
+            <Text style={styles.toggleText}>
+              {t("language.current", { language: localeLabel(locale) })}
+            </Text>
+            <Ionicons
+              name={open ? "chevron-up" : "chevron-down"}
+              size={16}
+              color={colors.mutedInk}
+            />
+          </>
+        )}
       </Pressable>
       {open ? (
-        <View style={styles.list} accessibilityRole="radiogroup">
+        <View style={[styles.list, chip && styles.chipList]} accessibilityRole="radiogroup">
           {LOCALES.map((l) => {
             const selected = l.code === locale;
             return (
@@ -74,6 +93,20 @@ const styles = StyleSheet.create({
     gap: 6,
     minHeight: 44,
   },
+  chipWrap: { alignItems: "flex-end", zIndex: 10 },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    minHeight: 36,
+    minWidth: 44,
+    paddingHorizontal: 12,
+    borderRadius: 18,
+    backgroundColor: "rgba(255,255,255,0.12)",
+  },
+  chipText: { fontSize: 12, fontWeight: "700", color: colors.cardCream },
+  chipList: { position: "absolute", top: 44, right: 0, minWidth: 180, elevation: 6, zIndex: 10 },
   toggleText: { fontSize: 14, fontWeight: "700", color: colors.pineTeal },
   list: {
     borderRadius: 16,

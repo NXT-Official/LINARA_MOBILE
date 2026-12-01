@@ -1,41 +1,76 @@
 /**
- * Brand color tokens for the native shell, matching the web dashboard's
- * `--sand` / `--pine` / `--terracotta` custom properties (see
- * ../LINARA/src/styles.css) and the literal hex values given in
- * roadmap/Story_5_MobileShellAndBottomNavigationTabs.md's Explicit Inputs.
+ * Colour tokens for the native shell: the "Presko Haven" palette, the same
+ * values as the web dashboard's tokens (header-green, apricot, accent-word and
+ * so on; drawing in documentation/specs/presko-haven-ref, page 3). The older
+ * names (sand, pineTeal, cardCream, terracotta*) stay so every screen keeps
+ * compiling; they now point at the Presko Haven values. New code should use
+ * the Presko names (headerGreen, apricot, neutralTint, ...).
  */
 export const colors = {
-  sand: "#F7F3EC",
-  pineTeal: "#1F5A54",
-  cardCream: "#FDFBF6",
-  terracottaGold: "#D99A6C",
-  /** Terracotta for words on cream (5.6:1); plain terracottaGold is 2.3:1 there. Matches ../LINARA's --terracotta-ink. */
-  terracottaInk: "#9F5021",
-  /** Rest-day wash: half ../LINARA's --terracotta-soft, half cream, so muted and terracotta text stay 4.5:1 on it. */
-  terracottaWash: "#F8E5D5",
-  ink: "#1C2E2C",
-  mutedInk: "#5C6B69",
-  border: "#E4DCCB",
-  /** ../LINARA DESIGN.md "Late": emergencies and over budget. Fill / tint / words, as there. */
+  /** Page background (web `background`). */
+  sand: "#F5F6F3",
+  /** Header green (web `header-green`): primary buttons, headers, links. */
+  pineTeal: "#3D5A45",
+  /** Card surface: white (web `card`). */
+  cardCream: "#FFFFFF",
+  /** Apricot (web `apricot`): fills; words on it use apricotInk. */
+  terracottaGold: "#E09F67",
+  /** Words on white or the page (web `apricot-deep`, 4.5:1 or better there). */
+  terracottaInk: "#9A5523",
+  /** Apricot tint (web `apricot-tint`): rest-day wash, soft highlights. */
+  terracottaWash: "#FBE6D5",
+  ink: "#1E2B20",
+  /** Small grey text (web `muted-ink`). */
+  mutedInk: "#55625A",
+  /** Lines and borders (web `neutral-tint`). */
+  border: "#E4E8E1",
+  /** "Late": emergencies and over budget. Fill / tint / words. */
   statusLate: "#C43B15",
-  statusLateSoft: "#FFDACD",
-  statusLateInk: "#8C1E00",
-  /** The on-shift dot on the pine header: light enough to read against pine. */
+  statusLateSoft: "#FBE0D8",
+  statusLateInk: "#9A3B1E",
+  /** The on-shift dot on the green header: light enough to read against it. */
   shiftDot: "#8FE3C4",
+
+  // Presko Haven names (web tokens of the same name).
+  headerGreen: "#3D5A45",
+  headerGreenDeep: "#2F4636",
+  apricot: "#E09F67",
+  apricotTint: "#FBE6D5",
+  apricotDeep: "#9A5523",
+  /** Words on apricot. */
+  apricotInk: "#2A1A0C",
+  /** The one accent word in a heading ("sign in", "account"). Large text only: 4.0:1 on white. */
+  accentWord: "#BD6A28",
+  sageTint: "#DCE8DC",
+  /** Lines, borders, empty progress. */
+  neutralTint: "#E4E8E1",
+  /** Struck-through text. Not for words that must be read: 3.7:1 on white. */
+  faint: "#7C877F",
+  cream: "#F5EFE6",
+  greyChip: "#EEF0EC",
+  roseChip: "#FBE0D8",
+  roseInk: "#9A3B1E",
+  softBlue: "#E3E7F2",
+  ringTrack: "#C8D1C8",
 } as const;
 
 /**
- * Typography matching the web dashboard (../LINARA/DESIGN.md): Literata for
- * headings and figures, Nunito Sans for everything read or tapped, Fraunces
- * only for the "linara" wordmark. Loaded via `useFonts` in app/_layout.tsx;
- * these family names must match the keys passed there. Body text gets its
- * family from components/ui/text.tsx, so screens only set a weight.
+ * Typography: Poppins only, in four weights (400, 500, 600, 700). Loaded via
+ * `useFonts` in app/_layout.tsx; these family names must match the keys
+ * passed there (lib/typography.test.ts checks it). Android and iOS don't pick
+ * a bold file from one family name plus a weight, so each weight is its own
+ * family. Body text gets its family from components/ui/text.tsx, so screens
+ * only set a weight.
  */
 export const fonts = {
-  display: "Literata_400Regular",
-  displayBold: "Literata_600SemiBold",
-  wordmark: "Fraunces_600SemiBold",
-  body: "NunitoSans_400Regular",
-  bodySemiBold: "NunitoSans_600SemiBold",
-  bodyBold: "NunitoSans_700Bold",
+  /** Card and section titles. */
+  display: "Poppins_600SemiBold",
+  /** Screen titles and headings. */
+  displayBold: "Poppins_700Bold",
+  /** The "Linara" wordmark. */
+  wordmark: "Poppins_700Bold",
+  body: "Poppins_400Regular",
+  bodyMedium: "Poppins_500Medium",
+  bodySemiBold: "Poppins_600SemiBold",
+  bodyBold: "Poppins_700Bold",
 } as const;

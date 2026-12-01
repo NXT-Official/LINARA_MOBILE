@@ -1,10 +1,12 @@
-import { ActivityIndicator, Pressable, StyleSheet, type ViewStyle } from "react-native";
+import { ActivityIndicator, StyleSheet, type ViewStyle } from "react-native";
 
 import { colors } from "@/lib/theme";
+import { PressFeedback } from "@/components/ui/press-feedback";
 import { Text } from "@/components/ui/text";
 
 /**
- * Full-width, thumb-friendly action button shared by the onboarding stack.
+ * Full-width, thumb-friendly action button: header green, white SemiBold
+ * words, radius 12, at least 44 pt tall (52 here). One per screen.
  * "secondary" is used for Back/Cancel actions alongside a primary
  * continue/submit button.
  */
@@ -26,16 +28,16 @@ export function PrimaryButton({
   const isDisabled = Boolean(disabled) || Boolean(loading);
 
   return (
-    <Pressable
+    <PressFeedback
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled: isDisabled, busy: Boolean(loading) }}
       onPress={onPress}
       disabled={isDisabled}
-      style={({ pressed }) => [
+      style={[
         styles.button,
         variant === "primary" ? styles.primary : styles.secondary,
         isDisabled && styles.disabled,
-        pressed && !isDisabled && styles.pressed,
         style,
       ]}
     >
@@ -46,20 +48,21 @@ export function PrimaryButton({
           {label}
         </Text>
       )}
-    </Pressable>
+    </PressFeedback>
   );
 }
 
 const styles = StyleSheet.create({
   button: {
     minHeight: 52,
-    borderRadius: 999,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 20,
+    paddingVertical: 8,
   },
   primary: {
-    backgroundColor: colors.pineTeal,
+    backgroundColor: colors.headerGreen,
   },
   secondary: {
     backgroundColor: colors.cardCream,
@@ -69,17 +72,16 @@ const styles = StyleSheet.create({
   disabled: {
     opacity: 0.5,
   },
-  pressed: {
-    opacity: 0.85,
-  },
   primaryText: {
     color: colors.cardCream,
-    fontWeight: "700",
+    fontWeight: "600",
     fontSize: 15,
+    textAlign: "center",
   },
   secondaryText: {
     color: colors.ink,
-    fontWeight: "700",
+    fontWeight: "600",
     fontSize: 15,
+    textAlign: "center",
   },
 });

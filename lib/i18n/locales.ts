@@ -44,3 +44,8 @@ export function localeFromDevice(tags: readonly string[]): Locale {
   }
   return DEFAULT_LOCALE;
 }
+
+/** The short code on the language chip: "EN", "TL", "ES", "ZH", "JA". */
+export function localeChipCode(locale: Locale): string {
+  return locale.split("-")[0].toUpperCase();
+}
