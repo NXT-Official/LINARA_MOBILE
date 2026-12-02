@@ -1,5 +1,7 @@
 import { MANAGER_DASHBOARD_URL } from "@/lib/env";
 import { inviteLookupOutcome } from "@/lib/invite-code";
+import { cleanNoticeText, noticeHasReason } from "@/lib/notice-reason";
+import { withTimeout } from "@/lib/request-timeout";
 import { joinHousehold } from "@/services/api/employment";
 import { supabase } from "@/services/supabase";
 import { tr } from "@/lib/i18n/instance";
@@ -74,9 +76,14 @@ export async function verifyInviteCode(code: string): Promise<InviteTerms> {
   let data: unknown;
   let errorMessage: string | undefined;
   try {
-    const result = await supabase
-      .rpc("lookup_pending_invite", { p_invite_code: code })
-      .maybeSingle();
+    // Android's HTTP client never times out, so an unanswered lookup would
+    // hold the code step's lock forever: 15 s, then it counts as "network".
+    const result = await withTimeout((signal) =>
+      supabase
+        .rpc("lookup_pending_invite", { p_invite_code: code })
+        .abortSignal(signal)
+        .maybeSingle(),
+    );
     data = result.data;
     errorMessage = result.error?.message || (result.error ? "unknown error" : undefined);
   } catch (err) {
@@ -110,11 +117,22 @@ export async function flagDiscrepancy(
   field: string,
   note: string,
 ): Promise<string> {
-  const { data, error } = await supabase.rpc("flag_invite", {
-    p_invite_code: inviteCode,
-    p_field: field,
-    p_note: note,
-  });
+  // The database stores whatever it is sent (no check on `note`), so a notice
+  // with no reason is refused here too, not only by the form (same rule as
+  // Record's flagMyTerms).
+  const cleaned = cleanNoticeText(note);
+  if (!field || !noticeHasReason(field, cleaned)) {
+    throw new Error("A notice needs a reason");
+  }
+  const { data, error } = await withTimeout((signal) =>
+    supabase
+      .rpc("flag_invite", {
+        p_invite_code: inviteCode,
+        p_field: field,
+        p_note: cleaned,
+      })
+      .abortSignal(signal),
+  );
 
   if (error || !data) {
     throw new Error(error?.message || "Invitation code not found");

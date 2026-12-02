@@ -17,6 +17,7 @@ export function RequestDisclosure({
   onOpenChange,
   openLabel,
   disabled,
+  busy = false,
   children,
 }: {
   open: boolean;
@@ -25,12 +26,14 @@ export function RequestDisclosure({
   openLabel: string;
   /** Nothing to ask for yet, e.g. no rest owed left. */
   disabled?: boolean;
+  /** Her request is being sent: Back must not fold the form, its result would land unseen. */
+  busy?: boolean;
   children: ReactNode;
 }) {
   const t = useT();
   // Back folds an open form, like its own "Huwag na lang", instead of
   // leaving the app with her typing still on screen.
-  useBackToClose(open, () => onOpenChange(false));
+  useBackToClose(open && !busy, () => onOpenChange(false));
 
   if (!open) {
     return (

@@ -15,6 +15,7 @@ import { PrimaryButton } from "@/components/ui/primary-button";
 import { TextField } from "@/components/ui/text-field";
 import { Text } from "@/components/ui/text";
 import { useBackToClose } from "@/hooks/use-back-to-close";
+import { editFormIsShown } from "@/lib/form-open";
 import { useT } from "@/lib/i18n/locale-context";
 import { textParts } from "@/lib/i18n/translate";
 import { intlLocale } from "@/lib/i18n/instance";
@@ -41,7 +42,6 @@ export function PaymentConfirmations() {
   });
   const [disputing, setDisputing] = useState<string | null>(null);
   const [note, setNote] = useState("");
-  useBackToClose(disputing !== null, () => setDisputing(null));
 
   const answer = useMutation({
     mutationFn: ({ id, received }: { id: string; received: boolean }) =>
@@ -55,6 +55,10 @@ export function PaymentConfirmations() {
   });
 
   const awaiting = awaitingQuery.data ?? [];
+  // The form is rendered only for a payment still awaiting her; not while her answer is saving.
+  useBackToClose(editFormIsShown(disputing, awaiting) && !answer.isPending, () =>
+    setDisputing(null),
+  );
   if (awaiting.length === 0) return null;
 
   const label = (p: Payslip) =>

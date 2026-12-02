@@ -22,7 +22,7 @@ tags: [uat, signed-out]
 - tapOn:
     id: "invite-code-submit"
 - extendedWaitUntil:
-    visible: "Hindi namin nahanap ang code na iyan, o na-claim na ito.*"
+    visible: "Hindi namin nahanap ang code na iyan.*"
     timeout: 20000
 # The error stays on the code step (QA 2026-12-02 F-03): no terms page was opened.
 - assertVisible:

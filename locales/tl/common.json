@@ -88,7 +88,8 @@
     "alreadyStarted": "Nagsimula na ang leave na ito, kaya hindi na makakansela.",
     "onPayslip": "Nasa payslip na ang leave na ito, kaya hindi na makakansela.",
     "alreadyDecided": "Napagpasyahan na ang request na ito.",
-    "payHrHold": "Hindi ma-save ngayon. Pansamantalang naka-hold ang mga feature ng sahod at HR habang inaayos ayon sa batas. Subukan ulit mamaya."
+    "payHrHold": "Hindi ma-save ngayon. Pansamantalang naka-hold ang mga feature ng sahod at HR habang inaayos ayon sa batas. Subukan ulit mamaya.",
+    "saveFailed": "Hindi na-save. Subukan ulit."
   },
   "serviceError": {
     "offline": "Walang internet. Kumonekta muna, tapos subukan ulit.",

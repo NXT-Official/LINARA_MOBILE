@@ -125,7 +125,9 @@
     "chipBought": "已买",
     "chipLow": "快用完了",
     "priceNegative": "价格不能是负数。",
-    "priceInvalid": "请把价格写成数字，例如 120 或 120.50。"
+    "priceInvalid": "请把价格写成数字，例如 120 或 120.50。",
+    "priceTooManyDecimals": "最多两位小数，例如 120.50。",
+    "priceTooBig": "价格不能超过 ₱{max}。"
   },
   "pantryCategory": {
     "rice": "米和谷物",

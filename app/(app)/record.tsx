@@ -11,9 +11,9 @@ import { router } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useBackToClose } from "@/hooks/use-back-to-close";
-import { useInviteCheck } from "@/hooks/use-invite-check";
+import { inviteCodeFieldProps, useInviteCheck } from "@/hooks/use-invite-check";
 import { useT } from "@/lib/i18n/locale-context";
-import { INVITE_CODE_LENGTH, cleanInviteCodeInput } from "@/lib/invite-code";
+import { INVITE_CODE_LENGTH, inviteCodeFromInput } from "@/lib/invite-code";
 import { cleanNoticeText, noticeHasReason } from "@/lib/notice-reason";
 import { KeyboardScrollView } from "@/components/ui/keyboard-screen";
 import { colors, fonts } from "@/lib/theme";
@@ -169,7 +169,8 @@ function JoinHouseholdCard() {
       code,
       t("record.kailanganCharactersAngInviteCode", { INVITE_CODE_LENGTH }),
     );
-    if (result.status === "busy") return;
+    // Busy: a lookup is already out. Stale: she left, or asked again, while it ran.
+    if (result.status === "busy" || result.status === "stale") return;
     if (result.status === "error") {
       setError(result.message);
       inputRef.current?.focus();
@@ -188,13 +189,13 @@ function JoinHouseholdCard() {
         value={code}
         inputRef={inputRef}
         onChangeText={(text) => {
-          setCode(cleanInviteCodeInput(text).slice(0, INVITE_CODE_LENGTH));
+          setCode(inviteCodeFromInput(text));
           setError(null);
         }}
         error={error}
         hint={t("record.6NaLetraAtNumero")}
-        autoCapitalize="characters"
-        autoCorrect={false}
+        {...inviteCodeFieldProps}
+        editable={!checking}
         returnKeyType="go"
         onSubmitEditing={() => void submit()}
       />
@@ -312,7 +313,9 @@ function CurrentRecord({ employment }: { employment: Employment }) {
     sendingRef.current = true;
     flagMutation.mutate();
   };
-  useBackToClose(flagging, () => setFlagging(false));
+  // Not while Send is out: closing then would hide its result, and a reopened
+  // form would sit on a locked Send.
+  useBackToClose(flagging && !flagMutation.isPending, () => setFlagging(false));
 
   const terms = termsQuery.data;
   const loading = termsQuery.isLoading || payslipsQuery.isLoading || doneQuery.isLoading;
@@ -480,6 +483,7 @@ function CurrentRecord({ employment }: { employment: Employment }) {
               label={t("record.huwagNa")}
               variant="quiet"
               testID="notice-flag-cancel"
+              disabled={flagMutation.isPending}
               onPress={() => setFlagging(false)}
             />
           </View>
@@ -487,7 +491,9 @@ function CurrentRecord({ employment }: { employment: Employment }) {
           <Pressable
             testID="notice-flag-open"
             onPress={() => {
-              flagMutation.reset();
+              // Never reset a send that is still out: the reset detaches it while
+              // `sendingRef` stays locked, and its late success would close this form.
+              if (!flagMutation.isPending) flagMutation.reset();
               setFlagging(true);
             }}
             accessibilityRole="button"
@@ -583,7 +589,7 @@ function NoticeCard({
     mutationFn: () => withdrawNotice(helperId),
     onSuccess: refresh,
   });
-  useBackToClose(open && !noticeLastDay, () => setOpen(false));
+  useBackToClose(open && !noticeLastDay && !give.isPending, () => setOpen(false));
 
   if (noticeLastDay) {
     return (
@@ -645,7 +651,12 @@ function NoticeCard({
         disabled={!lastDay}
         onPress={() => give.mutate()}
       />
-      <PrimaryButton label={t("record.huwagNa")} variant="quiet" onPress={() => setOpen(false)} />
+      <PrimaryButton
+        label={t("record.huwagNa")}
+        variant="quiet"
+        disabled={give.isPending}
+        onPress={() => setOpen(false)}
+      />
     </View>
   );
 }

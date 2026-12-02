@@ -88,7 +88,8 @@
     "alreadyStarted": "This leave has already started, so it can't be cancelled.",
     "onPayslip": "This leave is already on a payslip, so it can't be cancelled.",
     "alreadyDecided": "This request has already been decided.",
-    "payHrHold": "Can't save this right now. Pay and HR features are on hold while we make sure they follow the law. Try again later."
+    "payHrHold": "Can't save this right now. Pay and HR features are on hold while we make sure they follow the law. Try again later.",
+    "saveFailed": "Couldn't save. Try again."
   },
   "serviceError": {
     "offline": "No internet. Connect first, then try again.",

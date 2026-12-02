@@ -38,7 +38,6 @@ export function PayoutAccountCard({ defaultName }: { defaultName: string }) {
   const [qrUri, setQrUri] = useState<string | null>(null);
   const [removeQr, setRemoveQr] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useBackToClose(editing, () => setEditing(false));
 
   const startEditing = () => {
     setMethod(account?.method ?? "PH_GCASH");
@@ -69,6 +68,9 @@ export function PayoutAccountCard({ defaultName }: { defaultName: string }) {
     // text never (QA 2026-12-02 F-01).
     onError: (err: Error) => setError(payoutSaveErrorMessage(err.message)),
   });
+
+  // Not while the save is out: its result (a refusal) would land on a form she closed.
+  useBackToClose(editing && !save.isPending, () => setEditing(false));
 
   const pickQr = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -207,6 +209,7 @@ export function PayoutAccountCard({ defaultName }: { defaultName: string }) {
         label={t("pay.huwagNa")}
         variant="quiet"
         testID="payout-cancel"
+        disabled={save.isPending}
         onPress={() => setEditing(false)}
       />
     </View>

@@ -125,7 +125,9 @@
     "chipBought": "買った",
     "chipLow": "少なくなってきた",
     "priceNegative": "金額はマイナスにできません。",
-    "priceInvalid": "金額は数字で入力してください。例：120 または 120.50"
+    "priceInvalid": "金額は数字で入力してください。例：120 または 120.50",
+    "priceTooManyDecimals": "小数は2桁までです。例：120.50",
+    "priceTooBig": "金額は ₱{max} までです。"
   },
   "pantryCategory": {
     "rice": "お米・穀物",

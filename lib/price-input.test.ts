@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { parseAmount } from "./money";
-import { MAX_PRICE, readPrice, sanitizePriceInput } from "./price-input";
+import {
+  MAX_PRICE,
+  MAX_PRICE_TEXT,
+  priceErrorKey,
+  readPrice,
+  sanitizePriceInput,
+} from "./price-input";
 
 describe("sanitizePriceInput", () => {
   it("drops letters and symbols as they are typed", () => {
@@ -9,8 +15,20 @@ describe("sanitizePriceInput", () => {
     expect(sanitizePriceInput("12a3")).toBe("123");
     expect(sanitizePriceInput("₱1,500.50")).toBe("1,500.50");
     expect(sanitizePriceInput("1e3")).toBe("13");
-    expect(sanitizePriceInput("١٢٣")).toBe("");
+    expect(sanitizePriceInput("a١٢b٣")).toBe("123");
     expect(sanitizePriceInput("5😀0")).toBe("50");
+  });
+
+  it("turns full-width and Arabic-Indic digits into ASCII instead of dropping them", () => {
+    expect(sanitizePriceInput("１２０")).toBe("120");
+    expect(sanitizePriceInput("１２．５０")).toBe("12.50");
+    expect(sanitizePriceInput("１，５００")).toBe("1,500");
+    expect(sanitizePriceInput("١٢٠")).toBe("120");
+    expect(sanitizePriceInput("۱۲۰")).toBe("120");
+    expect(sanitizePriceInput("١٢٫٥")).toBe("12.5");
+    expect(sanitizePriceInput("١٬٥٠٠")).toBe("1,500");
+    expect(readPrice("１２０")).toEqual({ kind: "ok", value: 120 });
+    expect(readPrice("٤٥٫٥٠")).toEqual({ kind: "ok", value: 45.5 });
   });
 
   it("keeps the minus so a negative can be told so, never turned positive", () => {
@@ -56,7 +74,7 @@ describe("readPrice", () => {
   });
 
   it("refuses letters and malformed numbers", () => {
-    for (const s of ["abc", "12a", "1e3", "1.2.3", ".", ",", "٣٤", "5-", "1 2 x"]) {
+    for (const s of ["abc", "12a", "1e3", "1.2.3", ".", ",", "5-", "1 2 x"]) {
       expect([s, readPrice(s)]).toEqual([s, { kind: "invalid", reason: "notNumber" }]);
     }
   });
@@ -68,9 +86,32 @@ describe("readPrice", () => {
     expect(readPrice("9".repeat(400))).toEqual({ kind: "invalid", reason: "tooBig" });
   });
 
+  it("refuses more than two decimals instead of letting the database round them", () => {
+    for (const s of ["1.239", "0.005", "12.345", "1.000", "٤٫٥٠٠", "１．２３９"]) {
+      expect([s, readPrice(s)]).toEqual([s, { kind: "invalid", reason: "tooManyDecimals" }]);
+    }
+    expect(readPrice("1.23")).toEqual({ kind: "ok", value: 1.23 });
+    expect(readPrice("1.2")).toEqual({ kind: "ok", value: 1.2 });
+    expect(readPrice("1.")).toEqual({ kind: "ok", value: 1 });
+  });
+
   it("gives the same number parseAmount always saved for a valid price", () => {
     for (const s of ["0", "7", "120", "1.5", ".75", "45.50", "1,500", "12,345.5", "₱300"]) {
       expect([s, readPrice(s)]).toEqual([s, { kind: "ok", value: parseAmount(s) }]);
     }
+  });
+});
+
+describe("priceErrorKey", () => {
+  it("each refusal has its own sentence; 'too big' is not the 'enter a number' one", () => {
+    expect(priceErrorKey("notNumber")).toBe("pantry.priceInvalid");
+    expect(priceErrorKey("negative")).toBe("pantry.priceNegative");
+    expect(priceErrorKey("tooBig")).toBe("pantry.priceTooBig");
+    expect(priceErrorKey("tooManyDecimals")).toBe("pantry.priceTooManyDecimals");
+    const keys = new Set(
+      (["notNumber", "negative", "tooBig", "tooManyDecimals"] as const).map(priceErrorKey),
+    );
+    expect(keys.size).toBe(4);
+    expect(MAX_PRICE_TEXT).toBe(MAX_PRICE.toLocaleString("en-US", { minimumFractionDigits: 2 }));
   });
 });

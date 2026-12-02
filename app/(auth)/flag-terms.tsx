@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 
 import { useT } from "@/lib/i18n/locale-context";
+import { cleanNoticeText, noticeHasReason } from "@/lib/notice-reason";
+import { RequestTimeoutError } from "@/lib/request-timeout";
 import { colors, fonts } from "@/lib/theme";
 import { flagDiscrepancy } from "@/services/api/handshake";
 import { KEYBOARD_BEHAVIOR, useKeyboardOffset } from "@/components/ui/keyboard-screen";
@@ -27,20 +29,36 @@ export default function FlagTermsScreen() {
   const { code } = useLocalSearchParams<{ code: string }>();
   const t = useT();
   const keyboardOffset = useKeyboardOffset();
-  const [field, setField] = useState<(typeof FLAG_CATEGORIES)[number]["value"]>("wage");
+  // Nothing is chosen until she chooses: a preselected option would let an
+  // untouched form send a notice (the same rule as My Record's notice form).
+  const [field, setField] = useState<(typeof FLAG_CATEGORIES)[number]["value"] | null>(null);
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Set the moment Send is accepted, before React re-renders the button as
+  // busy, so a fast double tap cannot send twice.
+  const sendingRef = useRef(false);
+  const canSend = noticeHasReason(field, note);
+
   const submitFlag = async () => {
+    if (sendingRef.current) return;
+    // The button is disabled without a reason; the handler refuses too.
+    if (!canSend) return;
+    sendingRef.current = true;
     setLoading(true);
     setError(null);
     try {
-      await flagDiscrepancy(code, field, note.trim());
+      await flagDiscrepancy(code, field ?? "other", cleanNoticeText(note));
       router.replace({ pathname: "/(auth)/review-terms", params: { code, flagged: "1" } });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("flag.failed"));
+      setError(
+        err instanceof Error && !(err instanceof RequestTimeoutError)
+          ? err.message
+          : t("flag.failed"),
+      );
     } finally {
+      sendingRef.current = false;
       setLoading(false);
     }
   };
@@ -92,6 +110,7 @@ export default function FlagTermsScreen() {
           />
         </View>
 
+        {canSend ? null : <Text style={styles.hintText}>{t("record.flagNeedsReason")}</Text>}
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
         <View style={styles.actions}>
@@ -105,6 +124,7 @@ export default function FlagTermsScreen() {
             label={t("common.sendToManager")}
             style={styles.actionButton}
             loading={loading}
+            disabled={!canSend}
             onPress={submitFlag}
           />
         </View>
@@ -182,6 +202,10 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     fontSize: 14,
     color: colors.ink,
+  },
+  hintText: {
+    fontSize: 13,
+    color: colors.mutedInk,
   },
   errorText: {
     fontSize: 13,

@@ -127,7 +127,9 @@
     "chipBought": "Comprado",
     "chipLow": "Se está acabando",
     "priceNegative": "El precio no puede ser negativo.",
-    "priceInvalid": "Escribe el precio como número, p. ej. 120 o 120.50."
+    "priceInvalid": "Escribe el precio como número, p. ej. 120 o 120.50.",
+    "priceTooManyDecimals": "Usa como máximo dos decimales, p. ej. 120.50.",
+    "priceTooBig": "El precio no puede ser mayor de ₱{max}."
   },
   "pantryCategory": {
     "rice": "Arroz y granos",

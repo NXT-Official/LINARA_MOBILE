@@ -97,8 +97,9 @@ export function ActiveFocusCard({
     setTyped("");
   };
   // Back closes the "can't do it now" question, or the task edit form, first.
-  useBackToClose(askingWhy, closeAsk);
-  useBackToClose(editing, () => setEditing(false));
+  // Neither closes while its save is in flight, so the result lands where she can see it.
+  useBackToClose(askingWhy && !isHolding, closeAsk);
+  useBackToClose(editing && !isEditing, () => setEditing(false));
 
   return (
     <View style={styles.card}>

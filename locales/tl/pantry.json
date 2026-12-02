@@ -125,7 +125,9 @@
     "chipBought": "Nabili na",
     "chipLow": "Paubos",
     "priceNegative": "Hindi pwedeng negatibo ang presyo.",
-    "priceInvalid": "Ilagay ang presyo bilang numero, hal. 120 o 120.50."
+    "priceInvalid": "Ilagay ang presyo bilang numero, hal. 120 o 120.50.",
+    "priceTooManyDecimals": "Hanggang dalawang decimal lang, hal. 120.50.",
+    "priceTooBig": "Hindi puwedeng lumampas sa ₱{max} ang presyo."
   },
   "pantryCategory": {
     "rice": "Bigas at butil",

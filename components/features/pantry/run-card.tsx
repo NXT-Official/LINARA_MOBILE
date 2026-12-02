@@ -53,7 +53,8 @@ export function RunCard({
 }) {
   const t = useT();
   const [finishing, setFinishing] = useState(false);
-  useBackToClose(finishing, () => setFinishing(false));
+  // Not while the run is closing: the result must land on the form she is looking at.
+  useBackToClose(finishing && !closing, () => setFinishing(false));
   const spent = items.reduce((s, g) => s + (g.bought ? (g.actualCost ?? 0) : 0), 0);
   const expected = run.cashGiven === null ? null : Math.max(0, run.cashGiven - spent);
   // What she typed. Until she types, the field follows the expected change,

@@ -96,6 +96,35 @@ describe("pay and HR hold (QA 2026-12-02 F-01)", () => {
     expect(payoutSaveErrorMessage(null)).toBe(tr("requestError.notSent"));
   });
 
+  it("an unknown refusal is never shown raw: a plain, translated 'couldn't save'", () => {
+    for (const raw of [
+      'new row violates row-level security policy for table "payout_accounts"',
+      "permission denied for table payout_accounts",
+      "duplicate key value violates unique constraint",
+      "JWT expired",
+      "Not signed in",
+    ]) {
+      const shown = payoutSaveErrorMessage(raw);
+      expect([raw, shown]).toEqual([raw, tr("requestError.saveFailed")]);
+      expect(shown).not.toMatch(/row-level|denied|duplicate|jwt|signed in/i);
+    }
+  });
+
+  it("a server statement timeout is not 'no internet'", () => {
+    const raw = "canceling statement due to statement timeout";
+    expect(payoutSaveErrorMessage(raw)).toBe(tr("requestError.saveFailed"));
+    expect(payoutSaveErrorMessage(raw)).not.toBe(offlineSendText());
+    expect(requestErrorMessage(raw, false)).not.toBe(offlineSendText());
+    // a real client-side timeout still is
+    expect(payoutSaveErrorMessage("Request timed out")).toBe(offlineSendText());
+  });
+
+  it("has the 'couldn't save' sentence in every language", () => {
+    for (const locale of ["tl", "en", "es", "zh-CN", "ja"] as const) {
+      expect(translate(locale, "requestError.saveFailed").length).toBeGreaterThan(5);
+    }
+  });
+
   it("her own number check (already in her language) passes through", () => {
     const own = tr("serviceError.mobileNumber");
     expect(payoutSaveErrorMessage(own)).toBe(own);

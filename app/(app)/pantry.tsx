@@ -96,10 +96,6 @@ export default function PantryScreen() {
   const [addingGrocery, setAddingGrocery] = useState(false);
   const [addingPantry, setAddingPantry] = useState(false);
   const [creatingRun, setCreatingRun] = useState(false);
-  // Back closes whichever inline form is open (newest first), before leaving the tab.
-  useBackToClose(creatingRun, () => setCreatingRun(false));
-  useBackToClose(addingGrocery, () => setAddingGrocery(false));
-  useBackToClose(addingPantry, () => setAddingPantry(false));
   // Pantry ids she took off Kailangan while they were only suggested.
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   // Runs she saved a receipt for while the tab was open.
@@ -138,6 +134,15 @@ export default function PantryScreen() {
   );
   // Until it's known, show the smaller set rather than flash controls away.
   const inCharge = roleQuery.data === "lead";
+  // Back closes whichever inline form is rendered, before leaving the tab, and
+  // not while that form's save is in flight (its result would land unseen).
+  useBackToClose(inCharge && creatingRun && runs.busy !== "new-run", () => setCreatingRun(false));
+  useBackToClose(inCharge && addingGrocery && edits.savingId !== "new-grocery", () =>
+    setAddingGrocery(false),
+  );
+  useBackToClose(inCharge && addingPantry && edits.savingId !== "new-pantry", () =>
+    setAddingPantry(false),
+  );
 
   const pantryQuery = useQuery({
     queryKey: ["pantry-items", house],

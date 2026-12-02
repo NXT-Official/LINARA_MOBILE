@@ -126,7 +126,9 @@
     "chipBought": "Bought",
     "chipLow": "Running low",
     "priceNegative": "The price can't be negative.",
-    "priceInvalid": "Enter the price as a number, e.g. 120 or 120.50."
+    "priceInvalid": "Enter the price as a number, e.g. 120 or 120.50.",
+    "priceTooManyDecimals": "Use at most two decimals, e.g. 120.50.",
+    "priceTooBig": "The price can't be more than ₱{max}."
   },
   "pantryCategory": {
     "rice": "Rice & grains",

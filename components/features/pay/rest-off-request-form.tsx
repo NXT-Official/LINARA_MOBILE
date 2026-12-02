@@ -172,6 +172,7 @@ export function RestOffRequestForm({
         onOpenChange={setOpen}
         openLabel={t("pay.humilingNgDayOff")}
         disabled={uncommitted <= 0}
+        busy={submitting}
       >
         {isPastDate ? (
           <Text style={styles.warning}>

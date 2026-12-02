@@ -3,6 +3,11 @@ import { StyleSheet } from "react-native";
 import { router } from "expo-router";
 
 import { useT } from "@/lib/i18n/locale-context";
+import {
+  ACCOUNT_REQUEST_TIMEOUT_MS,
+  RequestTimeoutError,
+  withTimeout,
+} from "@/lib/request-timeout";
 import { isEmailFormat } from "@/lib/email-format";
 import { colors } from "@/lib/theme";
 import { queryClient } from "@/lib/query-client";
@@ -43,12 +48,17 @@ export default function SignInScreen() {
     setLoading(true);
     setError(null);
     try {
-      const kind = await signIn(email, password);
+      const kind = await withTimeout(() => signIn(email, password), ACCOUNT_REQUEST_TIMEOUT_MS);
       const { data } = await supabase.auth.getSession();
       queryClient.setQueryData(accountKindKey(data.session?.user.id), kind);
       router.replace(kind === "manager" ? "/manager" : "/(app)/today");
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("signIn.failed"));
+      // No answer within the limit: the phone's own English must not reach her.
+      setError(
+        err instanceof Error && !(err instanceof RequestTimeoutError)
+          ? err.message
+          : t(err instanceof RequestTimeoutError ? "serviceError.unreachable" : "signIn.failed"),
+      );
     } finally {
       setLoading(false);
     }

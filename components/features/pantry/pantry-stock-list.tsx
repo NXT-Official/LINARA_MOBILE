@@ -9,6 +9,7 @@ import type { PantryItemRow } from "@/services/api/pantry";
 import { ItemForm, type ItemFormValues } from "./item-form";
 import { Text } from "@/components/ui/text";
 import { useBackToClose } from "@/hooks/use-back-to-close";
+import { editFormIsShown } from "@/lib/form-open";
 import { useT } from "@/lib/i18n/locale-context";
 
 /**
@@ -47,7 +48,10 @@ export function PantryStockList({
 }) {
   const t = useT();
   const [editingId, setEditingId] = useState<string | null>(null);
-  useBackToClose(editingId !== null, () => setEditingId(null));
+  // Only while the form is rendered: a filtered-out item leaves no form for Back to close.
+  useBackToClose(editFormIsShown(editingId, items) && savingId !== editingId, () =>
+    setEditingId(null),
+  );
 
   if (items.length === 0) {
     return (

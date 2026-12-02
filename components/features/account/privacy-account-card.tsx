@@ -46,7 +46,6 @@ export function PrivacyAccountCard({
   });
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState("");
-  useBackToClose(asking, () => setAsking(false));
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["my-deletion-request"] });
   const ask = useMutation({
@@ -58,6 +57,8 @@ export function PrivacyAccountCard({
     },
   });
   const keep = useMutation({ mutationFn: cancelAccountDeletion, onSuccess: refresh });
+  // Not while the request is going out: its refusal would land on a form she closed.
+  useBackToClose(asking && !ask.isPending, () => setAsking(false));
 
   const pending = requestQuery.data ?? null;
 

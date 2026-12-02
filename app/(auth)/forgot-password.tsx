@@ -4,6 +4,11 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
 import { useT } from "@/lib/i18n/locale-context";
+import {
+  ACCOUNT_REQUEST_TIMEOUT_MS,
+  RequestTimeoutError,
+  withTimeout,
+} from "@/lib/request-timeout";
 import { isEmailFormat } from "@/lib/email-format";
 import { colors, fonts } from "@/lib/theme";
 import { textParts } from "@/lib/i18n/translate";
@@ -46,11 +51,16 @@ export default function ForgotPasswordScreen() {
     setLoading(true);
     setError(null);
     try {
-      await requestPasswordReset(address);
+      await withTimeout(() => requestPasswordReset(address), ACCOUNT_REQUEST_TIMEOUT_MS);
       setSentTo(address);
       setWait(RESEND_AFTER_SECONDS);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("forgot.failed"));
+      // No answer within the limit: the phone's own English must not reach her.
+      setError(
+        err instanceof Error && !(err instanceof RequestTimeoutError)
+          ? err.message
+          : t(err instanceof RequestTimeoutError ? "serviceError.unreachable" : "forgot.failed"),
+      );
     } finally {
       setLoading(false);
     }

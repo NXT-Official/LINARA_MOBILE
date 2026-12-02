@@ -9,7 +9,29 @@ export const INVITE_CODE_LENGTH = 6;
  * instead of leaving spaces to use them up (QA 2026-12-02 F-07).
  */
 export function cleanInviteCodeInput(text: string): string {
-  return text.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  // NFKC first: a full-width "ＫＰ２" from a CJK keyboard becomes "KP2" instead of vanishing.
+  return text
+    .normalize("NFKC")
+    .replace(/[^A-Za-z0-9]/g, "")
+    .toUpperCase();
+}
+
+/** The characters a code is made of (../LINARA people.actions.ts generateInviteCode): no I, O, 0 or 1. */
+const CODE_RUN = /(?:^|[^A-Za-z0-9])([ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6})(?![A-Za-z0-9])/g;
+
+/**
+ * What the code field holds after a change. Typed or pasted bare, it is the
+ * first six cleaned characters. A paste with words around the code ("Code:
+ * K7P2QX") is searched first: when exactly one run of six code characters,
+ * bounded by non-alphanumerics, is in it, that run is the code, instead of
+ * the first six letters of "Code" and what follows. Two or more candidates
+ * are ambiguous, so the plain first six apply.
+ */
+export function inviteCodeFromInput(text: string): string {
+  const upper = text.normalize("NFKC").toUpperCase();
+  const runs = [...upper.matchAll(CODE_RUN)];
+  if (runs.length === 1) return runs[0][1];
+  return cleanInviteCodeInput(text).slice(0, INVITE_CODE_LENGTH);
 }
 
 /** Whether a (cleaned) code is the right length to look up. */
@@ -31,8 +53,15 @@ export function isInviteCodeLength(code: string): boolean {
 export type InviteLookupOutcome = "found" | "unknown" | "network";
 
 const NO_ANSWER =
-  /network request failed|failed to fetch|fetch failed|timed? ?out|load failed|network/i;
-const NOT_FOUND = /not found|already claimed|invalid code|expired/i;
+  /network request failed|failed to fetch|fetch failed|timed? ?out|load failed|network|abort/i;
+// The database's own words, nothing looser: "JWT expired" is an expired
+// session, not a wrong code. lookup_pending_invite answers an empty result;
+// flag_invite raises "Invitation code not found"; claim_helper_invite and
+// join_household_with_invite raise "Invitation code not found or already
+// claimed" (../LINARA/supabase/add-helper-invite-expiry.sql). "Invalid code or
+// already claimed" is this app's own InviteLookupError text.
+const NOT_FOUND =
+  /^(invitation code not found( or already claimed)?|invalid code or already claimed)\.?$/i;
 
 export function inviteLookupOutcome(
   row: unknown,

@@ -1,15 +1,8 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  BackHandler,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-  useWindowDimensions,
-} from "react-native";
+import { useRef, useState } from "react";
+import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
+import { useBackToClose } from "@/hooks/use-back-to-close";
 import { authMetrics as m, authScale, colors } from "@/lib/theme";
 import { LOCALES, localeChipCode, localeLabel } from "@/lib/i18n/locales";
 import { useLocale, useT } from "@/lib/i18n/locale-context";
@@ -49,15 +42,9 @@ export function LanguageMenu({
   // Where the chip sits in the window, measured when the menu opens.
   const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null);
 
-  // The inline list has no window of its own: Back must close it first.
-  useEffect(() => {
-    if (chip || !open) return;
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      setOpen(false);
-      return true;
-    });
-    return () => sub.remove();
-  }, [chip, open]);
+  // The inline list has no window of its own: Back must close it first, and
+  // only on the screen she is looking at (the hook's focus check).
+  useBackToClose(!chip && open, () => setOpen(false));
 
   const toggle = () => {
     if (open) {

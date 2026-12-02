@@ -216,7 +216,12 @@ export function LeaveRequestForm({
         </View>
       )}
       {error ? <Text style={styles.warning}>{error}</Text> : null}
-      <RequestDisclosure open={open} onOpenChange={setOpen} openLabel={t("pay.humilingNgLeave")}>
+      <RequestDisclosure
+        open={open}
+        onOpenChange={setOpen}
+        openLabel={t("pay.humilingNgLeave")}
+        busy={submitting}
+      >
         {/* Labelled like the fields below, so a missing pick has a name (QA F-LM-007). */}
         <Text style={styles.fieldLabel}>{t("pay.paanoBabayaran")}</Text>
         <View style={styles.chips} accessibilityRole="radiogroup">

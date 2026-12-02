@@ -95,7 +95,12 @@ export function ValeRequestForm({
           ))}
         </View>
       ) : null}
-      <RequestDisclosure open={open} onOpenChange={setOpen} openLabel={t("pay.humilingNgVale")}>
+      <RequestDisclosure
+        open={open}
+        onOpenChange={setOpen}
+        openLabel={t("pay.humilingNgVale")}
+        busy={submitting}
+      >
         <TextField
           label={t("pay.halaga")}
           value={amount}

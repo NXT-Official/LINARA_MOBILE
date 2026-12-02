@@ -2,9 +2,9 @@ import { useRef, useState } from "react";
 import { StyleSheet, type TextInput as NativeTextInput } from "react-native";
 import { router } from "expo-router";
 
-import { useInviteCheck } from "@/hooks/use-invite-check";
+import { inviteCodeFieldProps, useInviteCheck } from "@/hooks/use-invite-check";
 import { useT } from "@/lib/i18n/locale-context";
-import { INVITE_CODE_LENGTH, cleanInviteCodeInput } from "@/lib/invite-code";
+import { INVITE_CODE_LENGTH, inviteCodeFromInput } from "@/lib/invite-code";
 import { AuthFrame, AuthHeading, SwitchLink } from "@/components/ui/auth-frame";
 import { TextField } from "@/components/ui/text-field";
 import { PrimaryButton } from "@/components/ui/primary-button";
@@ -27,7 +27,8 @@ export default function WelcomeScreen() {
 
   const submitCode = async () => {
     const result = await check(code, t("welcome.codeLength", { count: INVITE_CODE_LENGTH }));
-    if (result.status === "busy") return;
+    // Busy: a lookup is already out. Stale: she left, or asked again, while it ran.
+    if (result.status === "busy" || result.status === "stale") return;
     if (result.status === "error") {
       setError(result.message);
       inputRef.current?.focus();
@@ -53,14 +54,16 @@ export default function WelcomeScreen() {
         inputRef={inputRef}
         testID="invite-code-input"
         onChangeText={(text) => {
-          // Not `maxLength`: that cuts a pasted "ab c 12" at 6 typed characters, spaces included.
-          setCode(cleanInviteCodeInput(text).slice(0, INVITE_CODE_LENGTH));
+          // Not `maxLength`: that cuts a pasted "ab c 12" at 6 typed characters, spaces
+          // included. A paste like "Code: K7P2QX" gives the code, not "CODEK7".
+          setCode(inviteCodeFromInput(text));
           setError(null);
         }}
         error={error}
         hint={t("welcome.codeHint")}
-        autoCapitalize="characters"
-        autoCorrect={false}
+        {...inviteCodeFieldProps}
+        // Not editable while the lookup is out, so its answer is always about the code on screen.
+        editable={!checking}
         style={styles.codeInput}
         returnKeyType="go"
         onSubmitEditing={() => void submitCode()}
