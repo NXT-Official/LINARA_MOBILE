@@ -13,6 +13,7 @@ import {
 import { PrimaryButton } from "@/components/ui/primary-button";
 import { TextField } from "@/components/ui/text-field";
 import { Text } from "@/components/ui/text";
+import { useBackToClose } from "@/hooks/use-back-to-close";
 import { useT } from "@/lib/i18n/locale-context";
 
 const longDate = (iso: string) => formatDateFil(new Date(iso));
@@ -45,6 +46,7 @@ export function PrivacyAccountCard({
   });
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState("");
+  useBackToClose(asking, () => setAsking(false));
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["my-deletion-request"] });
   const ask = useMutation({

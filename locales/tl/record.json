@@ -71,7 +71,7 @@
     "noticeGiven": "Huling araw mo: {date}. Nakikita na ito ng manager mo. Sila ang magtatapos ng employment, at doon aayusin ang huling sahod mo.",
     "deletionPending": "Humiling ka noong {date} na burahin ang account mo. Gagawin ito sa loob ng {days} araw. Hanggang doon, gumagana pa rin ang lahat.",
     "deletionWhat": "Mabubura ang login mo, ang profile mo at ang private notes mo, sa loob ng {days} araw. Puwede mo pa itong bawiin hanggang doon.",
-    "kailanganCharactersAngInviteCode": "Kailangan {INVITE_CODE_LENGTH} characters ang invite code, po.",
+    "kailanganCharactersAngInviteCode": "Kailangan ng {INVITE_CODE_LENGTH} na letra o numero ang code, po.",
     "ditoKaNakaEmploy": "{name} (dito ka naka-employ)",
     "hindiNakalagay": "Hindi nakalagay",
     "dalawangBesesKadaBuwan": "Dalawang beses kada buwan",
@@ -85,6 +85,7 @@
     "flagEmployment": "Stay-in / stay-out",
     "flagOther": "Iba pa",
     "walaPa": "Wala pa",
-    "leaveDays": "{count} araw"
+    "leaveDays": "{count} araw",
+    "flagNeedsReason": "Pumili ng isa sa itaas o magsulat ng tala bago ipadala."
   }
 }

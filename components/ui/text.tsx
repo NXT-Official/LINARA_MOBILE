@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import {
   StyleSheet,
   Text as NativeText,
@@ -19,7 +20,7 @@ export function Text({ style, ...props }: TextProps) {
   return <NativeText {...props} style={[style, bodyFontFor(flat.fontFamily, flat.fontWeight)]} />;
 }
 
-export function TextInput({ style, ...props }: TextInputProps) {
+export function TextInput({ style, ...props }: TextInputProps & { ref?: Ref<NativeTextInput> }) {
   const flat = StyleSheet.flatten(style) ?? {};
   return (
     <NativeTextInput {...props} style={[style, bodyFontFor(flat.fontFamily, flat.fontWeight)]} />

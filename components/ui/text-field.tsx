@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, type Ref } from "react";
 import {
   Pressable,
   StyleSheet,
   View,
   useWindowDimensions,
+  type TextInput as NativeTextInput,
   type TextInputProps,
   type ViewStyle,
 } from "react-native";
@@ -41,13 +42,16 @@ export function TextField({
   onFocus,
   onBlur,
   secureTextEntry,
+  inputRef,
   ...inputProps
 }: TextInputProps & {
+  /** The input itself, to focus it from outside (back to the code field after an error). */
+  inputRef?: Ref<NativeTextInput>;
   label: string;
   error?: string | null;
   /** Plain help under the field, e.g. what to type; an error takes its place. */
   hint?: string;
-  labelAction?: { label: string; onPress: () => void };
+  labelAction?: { label: string; onPress: () => void; testID?: string };
   containerStyle?: ViewStyle;
   size?: "default" | "auth";
 }) {
@@ -66,6 +70,7 @@ export function TextField({
         <Text style={[styles.label, a?.label]}>{label}</Text>
         {labelAction ? (
           <Pressable
+            testID={labelAction.testID}
             onPress={labelAction.onPress}
             accessibilityRole="button"
             accessibilityLabel={labelAction.label}
@@ -87,6 +92,7 @@ export function TextField({
             ]}
           >
             <TextInput
+              ref={inputRef}
               placeholderTextColor={placeholderColor}
               selectionColor={SELECTION_COLOR}
               cursorColor={colors.headerGreen}
@@ -124,7 +130,11 @@ export function TextField({
         </View>
       </View>
       {error ? (
-        <Text style={styles.error} accessibilityLiveRegion="polite">
+        <Text
+          style={styles.error}
+          accessibilityLiveRegion="polite"
+          testID={inputProps.testID ? `${inputProps.testID}-error` : undefined}
+        >
           {error}
         </Text>
       ) : hint ? (

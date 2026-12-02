@@ -123,7 +123,9 @@
     "chipAll": "すべて",
     "chipToBuy": "買うもの",
     "chipBought": "買った",
-    "chipLow": "少なくなってきた"
+    "chipLow": "少なくなってきた",
+    "priceNegative": "金額はマイナスにできません。",
+    "priceInvalid": "金額は数字で入力してください。例：120 または 120.50"
   },
   "pantryCategory": {
     "rice": "お米・穀物",

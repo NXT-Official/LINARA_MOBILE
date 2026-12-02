@@ -9,7 +9,8 @@ onFlowComplete:
   - setAirplaneMode: disabled
 ---
 - runFlow: common/sign-in-staff.yaml
-- tapOn: "Record ko"
+- tapOn:
+    id: "tab-record"
 - scrollUntilVisible:
     element: "I-download ang record ko \\(PDF\\)"
 # Give the save a moment (it's throttled to once a second).
@@ -19,9 +20,11 @@ onFlowComplete:
 - setAirplaneMode: enabled
 - launchApp
 - extendedWaitUntil:
-    visible: "Record ko"
+    visible:
+      id: "tab-record"
     timeout: 60000
-- tapOn: "Record ko"
+- tapOn:
+    id: "tab-record"
 - scrollUntilVisible:
     element: "I-download ang record ko \\(PDF\\)"
     timeout: 30000

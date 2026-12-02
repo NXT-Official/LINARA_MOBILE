@@ -3,6 +3,7 @@ import { StyleSheet } from "react-native";
 import { router } from "expo-router";
 
 import { useT } from "@/lib/i18n/locale-context";
+import { isEmailFormat } from "@/lib/email-format";
 import { colors } from "@/lib/theme";
 import { queryClient } from "@/lib/query-client";
 import { accountKindKey } from "@/hooks/use-account-kind";
@@ -32,7 +33,13 @@ export default function SignInScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const submit = async () => {
-    if (!email.trim() || !password) return;
+    if (!email.trim() || !password || loading) return;
+    // The same check, and the same words, as forgot password: a typo is told
+    // at once, not after a round trip (QA 2026-12-02 F-07).
+    if (!isEmailFormat(email)) {
+      setError(t("forgot.invalidEmail"));
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -52,11 +59,16 @@ export default function SignInScreen() {
 
   return (
     <AuthFrame legal>
-      <AuthHeading title={t("signIn.title")} accent={t("signIn.titleAccent")} />
+      <AuthHeading
+        title={t("signIn.title")}
+        accent={t("signIn.titleAccent")}
+        testID="signin-heading"
+      />
 
       <TextField
         size="auth"
         label={t("common.email")}
+        testID="signin-email"
         value={email}
         onChangeText={(text) => {
           setEmail(text);
@@ -72,7 +84,12 @@ export default function SignInScreen() {
       <TextField
         size="auth"
         label={t("common.password")}
-        labelAction={{ label: t("signIn.forgot"), onPress: forgotPassword }}
+        labelAction={{
+          label: t("signIn.forgot"),
+          onPress: forgotPassword,
+          testID: "signin-forgot",
+        }}
+        testID="signin-password"
         value={password}
         onChangeText={(text) => {
           setPassword(text);
@@ -87,7 +104,7 @@ export default function SignInScreen() {
       />
 
       {error ? (
-        <Text style={styles.errorText} accessibilityRole="alert">
+        <Text style={styles.errorText} accessibilityRole="alert" testID="signin-error">
           {error}
         </Text>
       ) : null}
@@ -95,6 +112,7 @@ export default function SignInScreen() {
       <PrimaryButton
         size="auth"
         label={t("signIn.submit")}
+        testID="signin-submit"
         loading={loading}
         disabled={!email.trim() || !password}
         onPress={submit}
@@ -103,6 +121,7 @@ export default function SignInScreen() {
       <SwitchLink
         question={t("signIn.newHere")}
         action={t("signIn.create")}
+        testID="signin-create"
         onPress={() => router.push("/(auth)/create-account")}
       />
     </AuthFrame>

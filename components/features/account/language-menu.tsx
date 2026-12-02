@@ -127,6 +127,7 @@ export function LanguageMenu({
     <View style={chip ? styles.chipWrap : styles.wrap}>
       <Pressable
         ref={chipRef}
+        testID="language-toggle"
         collapsable={false}
         onPress={toggle}
         accessibilityRole="button"

@@ -14,6 +14,7 @@ import {
 import { PrimaryButton } from "@/components/ui/primary-button";
 import { TextField } from "@/components/ui/text-field";
 import { Text } from "@/components/ui/text";
+import { useBackToClose } from "@/hooks/use-back-to-close";
 import { useT } from "@/lib/i18n/locale-context";
 import { textParts } from "@/lib/i18n/translate";
 import { intlLocale } from "@/lib/i18n/instance";
@@ -40,6 +41,7 @@ export function PaymentConfirmations() {
   });
   const [disputing, setDisputing] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  useBackToClose(disputing !== null, () => setDisputing(null));
 
   const answer = useMutation({
     mutationFn: ({ id, received }: { id: string; received: boolean }) =>

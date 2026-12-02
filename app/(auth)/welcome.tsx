@@ -1,34 +1,40 @@
-import { useState } from "react";
-import { StyleSheet } from "react-native";
+import { useRef, useState } from "react";
+import { StyleSheet, type TextInput as NativeTextInput } from "react-native";
 import { router } from "expo-router";
 
+import { useInviteCheck } from "@/hooks/use-invite-check";
 import { useT } from "@/lib/i18n/locale-context";
+import { INVITE_CODE_LENGTH, cleanInviteCodeInput } from "@/lib/invite-code";
 import { AuthFrame, AuthHeading, SwitchLink } from "@/components/ui/auth-frame";
 import { TextField } from "@/components/ui/text-field";
 import { PrimaryButton } from "@/components/ui/primary-button";
 
-const INVITE_CODE_LENGTH = 6;
-
 /**
  * Onboarding entry point (roadmap Story 6, step 1). Collects the
  * 6-character invite code a manager generated on the web dashboard's
- * people.tsx and hands off to review-terms.tsx, which does the actual
- * `verifyInviteCode` lookup -- this screen only checks the code shape so a
- * mistyped code fails fast before a network round-trip.
+ * people.tsx. The code is looked up HERE (`useInviteCheck`), and only a code
+ * that resolved moves on to review-terms.tsx: an unknown, claimed or expired
+ * code keeps her on this step with the reason under the field and the cursor
+ * back in it, instead of opening a "check the terms" page with nothing to
+ * check (QA 2026-12-02 F-03).
  */
 export default function WelcomeScreen() {
   const [code, setCode] = useState("");
   const t = useT();
   const [error, setError] = useState<string | null>(null);
+  const inputRef = useRef<NativeTextInput>(null);
+  const { checking, check } = useInviteCheck();
 
-  const submitCode = () => {
-    const trimmed = code.trim().toUpperCase();
-    if (trimmed.length !== INVITE_CODE_LENGTH) {
-      setError(t("welcome.codeLength", { count: INVITE_CODE_LENGTH }));
+  const submitCode = async () => {
+    const result = await check(code, t("welcome.codeLength", { count: INVITE_CODE_LENGTH }));
+    if (result.status === "busy") return;
+    if (result.status === "error") {
+      setError(result.message);
+      inputRef.current?.focus();
       return;
     }
     setError(null);
-    router.push({ pathname: "/(auth)/review-terms", params: { code: trimmed } });
+    router.push({ pathname: "/(auth)/review-terms", params: { code } });
   };
 
   return (
@@ -37,36 +43,42 @@ export default function WelcomeScreen() {
         title={t("welcome.title")}
         accent={t("welcome.titleAccent")}
         hint={t("welcome.subtitle")}
+        testID="welcome-heading"
       />
 
       <TextField
         size="auth"
         label={t("welcome.codeLabel")}
         value={code}
+        inputRef={inputRef}
+        testID="invite-code-input"
         onChangeText={(text) => {
-          setCode(text.toUpperCase());
+          // Not `maxLength`: that cuts a pasted "ab c 12" at 6 typed characters, spaces included.
+          setCode(cleanInviteCodeInput(text).slice(0, INVITE_CODE_LENGTH));
           setError(null);
         }}
         error={error}
         hint={t("welcome.codeHint")}
         autoCapitalize="characters"
         autoCorrect={false}
-        maxLength={INVITE_CODE_LENGTH}
         style={styles.codeInput}
         returnKeyType="go"
-        onSubmitEditing={submitCode}
+        onSubmitEditing={() => void submitCode()}
       />
 
       <PrimaryButton
         size="auth"
         label={t("welcome.continue")}
-        onPress={submitCode}
-        disabled={!code.trim()}
+        testID="invite-code-submit"
+        onPress={() => void submitCode()}
+        loading={checking}
+        disabled={!code}
       />
 
       <SwitchLink
         question={t("create.haveAccount")}
         action={t("signIn.link")}
+        testID="welcome-signin-link"
         onPress={() => router.replace("/(auth)/sign-in")}
       />
     </AuthFrame>

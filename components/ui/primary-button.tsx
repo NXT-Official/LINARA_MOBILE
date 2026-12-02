@@ -24,6 +24,7 @@ export function PrimaryButton({
   variant = "primary",
   size = "default",
   style,
+  testID,
 }: {
   label: string;
   onPress: () => void;
@@ -32,6 +33,8 @@ export function PrimaryButton({
   variant?: "primary" | "secondary" | "quiet" | "danger";
   size?: "default" | "auth";
   style?: ViewStyle;
+  /** A stable handle for the QA flows (`id:` selectors), so a copy change does not break them. */
+  testID?: string;
 }) {
   const { width } = useWindowDimensions();
   const k = authScale(width);
@@ -54,6 +57,7 @@ export function PrimaryButton({
 
   return (
     <PressFeedback
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: isDisabled, busy: Boolean(loading) }}

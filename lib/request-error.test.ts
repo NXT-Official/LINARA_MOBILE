@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { offlineSendText, requestErrorMessage } from "./request-error";
+import { tr, translate } from "./i18n/instance";
+import { offlineSendText, payoutSaveErrorMessage, requestErrorMessage } from "./request-error";
 
 describe("requestErrorMessage", () => {
   it("offline says nothing was sent (QA LM-16)", () => {
@@ -63,5 +64,47 @@ describe("leave refusals in Taglish (QA F-LM-003)", () => {
     ]) {
       expect(requestErrorMessage(raw, false)).not.toMatch(/\b(the|that|those|can't|is)\b/i);
     }
+  });
+});
+
+describe("pay and HR hold (QA 2026-12-02 F-01)", () => {
+  const RAW =
+    "Pay and HR features are temporarily disabled while we make sure they follow the law.";
+
+  it("the database's English sentence is shown translated, never raw", () => {
+    const shown = payoutSaveErrorMessage(RAW);
+    expect(shown).toBe(tr("requestError.payHrHold"));
+    expect(shown).not.toMatch(/temporarily disabled|follow the law/i);
+    expect(requestErrorMessage(RAW, false)).toBe(tr("requestError.payHrHold"));
+  });
+
+  it("matches however the client wraps it", () => {
+    for (const raw of [
+      RAW.toUpperCase(),
+      `  ${RAW}  `,
+      `Error: ${RAW}`,
+      `${RAW} (P0001)`,
+      "pay and hr features are temporarily disabled",
+    ]) {
+      expect([raw, payoutSaveErrorMessage(raw)]).toEqual([raw, tr("requestError.payHrHold")]);
+    }
+  });
+
+  it("a network failure is the offline sentence, an empty one a plain retry", () => {
+    expect(payoutSaveErrorMessage("TypeError: Network request failed")).toBe(offlineSendText());
+    expect(payoutSaveErrorMessage("")).toBe(tr("requestError.notSent"));
+    expect(payoutSaveErrorMessage(null)).toBe(tr("requestError.notSent"));
+  });
+
+  it("her own number check (already in her language) passes through", () => {
+    const own = tr("serviceError.mobileNumber");
+    expect(payoutSaveErrorMessage(own)).toBe(own);
+  });
+
+  it("says in every language that it is a hold, in that language", () => {
+    for (const locale of ["tl", "en", "es", "zh-CN", "ja"] as const) {
+      expect(translate(locale, "requestError.payHrHold").length).toBeGreaterThan(10);
+    }
+    expect(translate("tl", "requestError.payHrHold")).toMatch(/naka-hold/);
   });
 });

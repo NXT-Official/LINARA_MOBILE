@@ -8,6 +8,7 @@ import type { PantryItemRow } from "@/services/api/pantry";
 
 import { ItemForm, type ItemFormValues } from "./item-form";
 import { Text } from "@/components/ui/text";
+import { useBackToClose } from "@/hooks/use-back-to-close";
 import { useT } from "@/lib/i18n/locale-context";
 
 /**
@@ -46,6 +47,7 @@ export function PantryStockList({
 }) {
   const t = useT();
   const [editingId, setEditingId] = useState<string | null>(null);
+  useBackToClose(editingId !== null, () => setEditingId(null));
 
   if (items.length === 0) {
     return (

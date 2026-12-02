@@ -122,6 +122,7 @@ export function AuthFrame({ children, legal }: { children: ReactNode; legal?: bo
             <View style={[styles.topRow, { minHeight: m.backSize * k }]}>
               {canGoBack ? (
                 <PressFeedback
+                  testID="auth-back"
                   onPress={() => router.back()}
                   accessibilityRole="button"
                   accessibilityLabel={t("common.back")}
@@ -270,15 +271,19 @@ export function AuthHeading({
   title,
   accent,
   hint,
+  testID,
 }: {
   title: string;
   accent: string;
   hint?: string;
+  /** Names the screen for the QA flows (`id:`), whatever words the heading uses. */
+  testID?: string;
 }) {
   const k = useScale();
   return (
     <View style={{ gap: 7 * k, marginBottom: (hint ? 6 : 3) * k }}>
       <Text
+        testID={testID}
         style={[styles.heading, { fontSize: m.headingSize * k, lineHeight: m.headingLine * k }]}
         accessibilityRole="header"
       >
@@ -306,14 +311,17 @@ export function SwitchLink({
   question,
   action,
   onPress,
+  testID,
 }: {
   question?: string;
   action: string;
   onPress: () => void;
+  testID?: string;
 }) {
   const k = useScale();
   return (
     <PressFeedback
+      testID={testID}
       onPress={onPress}
       accessibilityRole="link"
       accessibilityLabel={question ? `${question} ${action}` : action}

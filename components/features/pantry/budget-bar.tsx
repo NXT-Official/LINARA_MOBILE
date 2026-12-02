@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { colors, fonts } from "@/lib/theme";
 import { parseAmount } from "@/lib/money";
 import { Text, TextInput } from "@/components/ui/text";
+import { useBackToClose } from "@/hooks/use-back-to-close";
 import { useT } from "@/lib/i18n/locale-context";
 
 function fmtPeso(amount: number): string {
@@ -31,6 +32,11 @@ export function BudgetBar({
   const t = useT();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(budget));
+  // Back puts the old budget back and closes the field, like leaving it untouched.
+  useBackToClose(editing, () => {
+    setDraft(String(budget));
+    setEditing(false);
+  });
 
   const pct = budget > 0 ? Math.min(100, (spent / budget) * 100) : 0;
   const over = spent > budget;

@@ -6,21 +6,26 @@ tags: [uat, signed-out]
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "Maligayang pagbabalik"
+    visible:
+      id: "signin-heading"
     timeout: 30000
-- tapOn: "Wala pang account? Gumawa ng account"
-- tapOn: "Kasambahay ako"
+- tapOn:
+    id: "signin-create"
+- tapOn:
+    id: "create-choice-member"
 - assertVisible: "6 na letra at numero"
 - assertVisible:
-    text: "Tuloy"
+    id: "invite-code-submit"
     enabled: false
-- tapOn: "Invite code"
+- tapOn:
+    id: "invite-code-input"
 # Pasted rather than typed: fast typing races the field's upper-casing.
 - setClipboard: "ABCDE"
 - pasteText
 - hideKeyboard
 - assertVisible:
-    text: "Tuloy"
+    id: "invite-code-submit"
     enabled: true
-- tapOn: "Tuloy"
-- assertVisible: "Kailangan 6 characters ang invite code, po."
+- tapOn:
+    id: "invite-code-submit"
+- assertVisible: "Kailangan ng 6 na letra o numero ang code, po."

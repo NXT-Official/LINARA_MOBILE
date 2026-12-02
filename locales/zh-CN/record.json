@@ -85,6 +85,7 @@
     "flagEmployment": "住家 / 不住家",
     "flagOther": "其他",
     "walaPa": "暂无",
-    "leaveDays": "{count} 天"
+    "leaveDays": "{count} 天",
+    "flagNeedsReason": "发送前请先在上方选一项，或写一条备注。"
   }
 }

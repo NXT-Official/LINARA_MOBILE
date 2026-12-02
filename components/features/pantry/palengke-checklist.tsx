@@ -3,11 +3,12 @@ import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 import { colors } from "@/lib/theme";
-import { parseAmount } from "@/lib/money";
+import { readPrice, sanitizePriceInput } from "@/lib/price-input";
 import type { GroceryItemRow } from "@/services/api/grocery";
 
 import { ItemForm, type ItemFormValues } from "./item-form";
 import { Text, TextInput } from "@/components/ui/text";
+import { useBackToClose } from "@/hooks/use-back-to-close";
 import { useT } from "@/lib/i18n/locale-context";
 
 /**
@@ -25,33 +26,51 @@ function CostField({
   onCost: (cost: number | null) => void;
 }) {
   const t = useT();
-  const [draft, setDraft] = useState(item.actualCost != null ? String(item.actualCost) : "");
+  const saved = item.actualCost != null ? String(item.actualCost) : "";
+  const [draft, setDraft] = useState(saved);
+  const [error, setError] = useState<string | null>(null);
 
+  // A valid price is saved exactly as before. A bad one is said so under the
+  // field and stays on screen to be fixed, instead of silently going back to
+  // the saved price (QA 2026-12-02 F-05).
   const commit = () => {
-    if (draft.trim() === "") {
+    const reading = readPrice(draft);
+    if (reading.kind === "empty") {
+      setError(null);
       onCost(null);
-      return;
+    } else if (reading.kind === "ok") {
+      setError(null);
+      onCost(reading.value);
+    } else {
+      setError(t(reading.reason === "negative" ? "pantry.priceNegative" : "pantry.priceInvalid"));
     }
-    const parsed = parseAmount(draft);
-    if (parsed !== null) onCost(parsed);
-    // Not an amount: back to what's saved, so the field never shows a cost
-    // that isn't the one kept.
-    else setDraft(item.actualCost != null ? String(item.actualCost) : "");
   };
 
   return (
-    <View style={styles.costField}>
-      <Text style={styles.costPeso}>{t("pantry.text")}</Text>
-      <TextInput
-        value={draft}
-        onChangeText={setDraft}
-        onBlur={commit}
-        onSubmitEditing={commit}
-        keyboardType="decimal-pad"
-        placeholder="—"
-        placeholderTextColor={colors.mutedInk}
-        style={styles.costInput}
-      />
+    <View style={styles.costBlock}>
+      <View style={styles.costField}>
+        <Text style={styles.costPeso}>{t("pantry.text")}</Text>
+        <TextInput
+          testID={`grocery-price-${item.id}`}
+          value={draft}
+          onChangeText={(text) => {
+            setDraft(sanitizePriceInput(text));
+            setError(null);
+          }}
+          onBlur={commit}
+          onSubmitEditing={commit}
+          keyboardType="decimal-pad"
+          placeholder="—"
+          placeholderTextColor={colors.mutedInk}
+          accessibilityHint={error ?? undefined}
+          style={[styles.costInput, error ? styles.costInputError : null]}
+        />
+      </View>
+      {error ? (
+        <Text style={styles.costError} accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -87,6 +106,7 @@ export function PalengkeChecklist({
 }) {
   const t = useT();
   const [editingId, setEditingId] = useState<string | null>(null);
+  useBackToClose(editingId !== null, () => setEditingId(null));
 
   if (items.length === 0) {
     return (
@@ -234,6 +254,22 @@ const styles = StyleSheet.create({
     height: 36,
     alignItems: "center",
     justifyContent: "center",
+  },
+  // The price field with its message under it, pushed to the row's right end.
+  costBlock: {
+    alignItems: "flex-end",
+    gap: 4,
+    flexShrink: 1,
+  },
+  costInputError: {
+    color: colors.terracottaInk,
+  },
+  costError: {
+    maxWidth: 170,
+    fontSize: 12,
+    lineHeight: 16,
+    color: colors.terracottaInk,
+    textAlign: "right",
   },
   costField: {
     flexDirection: "row",

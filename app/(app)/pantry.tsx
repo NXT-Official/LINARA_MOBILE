@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect } from "expo-router";
 
+import { useBackToClose } from "@/hooks/use-back-to-close";
 import { useT } from "@/lib/i18n/locale-context";
 import { KeyboardScrollView } from "@/components/ui/keyboard-screen";
 import { colors, fonts } from "@/lib/theme";
@@ -95,6 +96,10 @@ export default function PantryScreen() {
   const [addingGrocery, setAddingGrocery] = useState(false);
   const [addingPantry, setAddingPantry] = useState(false);
   const [creatingRun, setCreatingRun] = useState(false);
+  // Back closes whichever inline form is open (newest first), before leaving the tab.
+  useBackToClose(creatingRun, () => setCreatingRun(false));
+  useBackToClose(addingGrocery, () => setAddingGrocery(false));
+  useBackToClose(addingPantry, () => setAddingPantry(false));
   // Pantry ids she took off Kailangan while they were only suggested.
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   // Runs she saved a receipt for while the tab was open.

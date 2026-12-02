@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
 import { useT } from "@/lib/i18n/locale-context";
+import { isEmailFormat } from "@/lib/email-format";
 import { colors, fonts } from "@/lib/theme";
 import { textParts } from "@/lib/i18n/translate";
 import { requestPasswordReset } from "@/services/api/auth";
@@ -38,7 +39,7 @@ export default function ForgotPasswordScreen() {
 
   const send = async () => {
     const address = email.trim();
-    if (!/^\S+@\S+\.\S+$/.test(address)) {
+    if (!isEmailFormat(address)) {
       setError(t("forgot.invalidEmail"));
       return;
     }
@@ -79,6 +80,7 @@ export default function ForgotPasswordScreen() {
           title={t("forgot.title")}
           accent={t("forgot.titleAccent")}
           hint={t("forgot.subtitle")}
+          testID="forgot-heading"
         />
       )}
 
@@ -86,6 +88,7 @@ export default function ForgotPasswordScreen() {
         <TextField
           size="auth"
           label={t("common.email")}
+          testID="forgot-email"
           value={email}
           onChangeText={(text) => {
             setEmail(text);
@@ -103,7 +106,7 @@ export default function ForgotPasswordScreen() {
       )}
 
       {error ? (
-        <Text style={styles.errorText} accessibilityRole="alert">
+        <Text style={styles.errorText} accessibilityRole="alert" testID="forgot-error">
           {error}
         </Text>
       ) : null}
@@ -136,6 +139,7 @@ export default function ForgotPasswordScreen() {
           <PrimaryButton
             size="auth"
             label={t("forgot.send")}
+            testID="forgot-send"
             loading={loading}
             disabled={!email.trim()}
             onPress={send}
@@ -143,6 +147,7 @@ export default function ForgotPasswordScreen() {
           <SwitchLink
             question={t("forgot.remember")}
             action={t("signIn.link")}
+            testID="forgot-back-link"
             onPress={() => router.back()}
           />
         </>

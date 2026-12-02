@@ -10,6 +10,7 @@ import { TextField } from "@/components/ui/text-field";
 import { SopCarousel } from "@/components/features/today/sop-carousel";
 import { EditTaskForm, type TaskEdit } from "@/components/features/today/edit-task-form";
 import { Text } from "@/components/ui/text";
+import { useBackToClose } from "@/hooks/use-back-to-close";
 import { useT } from "@/lib/i18n/locale-context";
 import type { MessageKey } from "@/lib/i18n/instance";
 
@@ -95,6 +96,9 @@ export function ActiveFocusCard({
     setPicked(null);
     setTyped("");
   };
+  // Back closes the "can't do it now" question, or the task edit form, first.
+  useBackToClose(askingWhy, closeAsk);
+  useBackToClose(editing, () => setEditing(false));
 
   return (
     <View style={styles.card}>

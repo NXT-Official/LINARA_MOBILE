@@ -1,7 +1,8 @@
-import { useEffect, type ReactNode } from "react";
-import { BackHandler, StyleSheet, View } from "react-native";
+import type { ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
 
 import { PrimaryButton } from "@/components/ui/primary-button";
+import { useBackToClose } from "@/hooks/use-back-to-close";
 import { useT } from "@/lib/i18n/locale-context";
 
 /**
@@ -29,14 +30,7 @@ export function RequestDisclosure({
   const t = useT();
   // Back folds an open form, like its own "Huwag na lang", instead of
   // leaving the app with her typing still on screen.
-  useEffect(() => {
-    if (!open) return;
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      onOpenChange(false);
-      return true;
-    });
-    return () => sub.remove();
-  }, [open, onOpenChange]);
+  useBackToClose(open, () => onOpenChange(false));
 
   if (!open) {
     return (

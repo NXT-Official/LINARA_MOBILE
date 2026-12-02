@@ -10,6 +10,7 @@ import type { GroceryItemRow, GroceryRun } from "@/services/api/grocery";
 import { BudgetBar } from "./budget-bar";
 import { PalengkeChecklist } from "./palengke-checklist";
 import { Text, TextInput } from "@/components/ui/text";
+import { useBackToClose } from "@/hooks/use-back-to-close";
 import { useT } from "@/lib/i18n/locale-context";
 import { intlLocale } from "@/lib/i18n/instance";
 
@@ -52,6 +53,7 @@ export function RunCard({
 }) {
   const t = useT();
   const [finishing, setFinishing] = useState(false);
+  useBackToClose(finishing, () => setFinishing(false));
   const spent = items.reduce((s, g) => s + (g.bought ? (g.actualCost ?? 0) : 0), 0);
   const expected = run.cashGiven === null ? null : Math.max(0, run.cashGiven - spent);
   // What she typed. Until she types, the field follows the expected change,

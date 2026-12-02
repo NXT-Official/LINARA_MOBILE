@@ -13,7 +13,9 @@ import {
   type PayoutMethod,
 } from "@/services/api/payout-account";
 import { Text } from "@/components/ui/text";
+import { useBackToClose } from "@/hooks/use-back-to-close";
 import { useT } from "@/lib/i18n/locale-context";
+import { payoutSaveErrorMessage } from "@/lib/request-error";
 
 const WALLET: Record<PayoutMethod, string> = { PH_GCASH: "GCash", PH_PAYMAYA: "Maya" };
 
@@ -36,6 +38,7 @@ export function PayoutAccountCard({ defaultName }: { defaultName: string }) {
   const [qrUri, setQrUri] = useState<string | null>(null);
   const [removeQr, setRemoveQr] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useBackToClose(editing, () => setEditing(false));
 
   const startEditing = () => {
     setMethod(account?.method ?? "PH_GCASH");
@@ -61,7 +64,10 @@ export function PayoutAccountCard({ defaultName }: { defaultName: string }) {
       queryClient.invalidateQueries({ queryKey: ["my-payout-account"] });
       setEditing(false);
     },
-    onError: (err: Error) => setError(err.message),
+    // The database's own words are English ("Pay and HR features are
+    // temporarily disabled..."): a known one is shown in her language, the raw
+    // text never (QA 2026-12-02 F-01).
+    onError: (err: Error) => setError(payoutSaveErrorMessage(err.message)),
   });
 
   const pickQr = async () => {
@@ -81,7 +87,7 @@ export function PayoutAccountCard({ defaultName }: { defaultName: string }) {
 
   if (!editing) {
     return (
-      <View style={styles.card}>
+      <View style={styles.card} testID="payout-card">
         <Text style={styles.cardTitle} accessibilityRole="header">
           {t("pay.saanIpapadalaAngSahodKo")}
         </Text>
@@ -100,13 +106,14 @@ export function PayoutAccountCard({ defaultName }: { defaultName: string }) {
               />
             )}
             <Text style={styles.hint}>{t("pay.ditoIpapadalaNgEmployerMo")}</Text>
-            <PrimaryButton label={t("pay.palitan")} onPress={startEditing} />
+            <PrimaryButton label={t("pay.palitan")} testID="payout-edit" onPress={startEditing} />
           </>
         ) : (
           <>
             <Text style={styles.hint}>{t("pay.ilagayAngGcashOMaya2")}</Text>
             <PrimaryButton
               label={t("pay.ilagayAngGcashOMaya")}
+              testID="payout-edit"
               onPress={startEditing}
               loading={accountQuery.isLoading}
             />
@@ -117,7 +124,7 @@ export function PayoutAccountCard({ defaultName }: { defaultName: string }) {
   }
 
   return (
-    <View style={styles.card}>
+    <View style={styles.card} testID="payout-form">
       <Text style={styles.cardTitle} accessibilityRole="header">
         {t("pay.saanIpapadalaAngSahodKo")}
       </Text>
@@ -139,6 +146,7 @@ export function PayoutAccountCard({ defaultName }: { defaultName: string }) {
       </View>
       <TextField
         label={`${WALLET[method]} number`}
+        testID="payout-number"
         value={number}
         onChangeText={setNumber}
         keyboardType="phone-pad"
@@ -147,6 +155,7 @@ export function PayoutAccountCard({ defaultName }: { defaultName: string }) {
       />
       <TextField
         label={t("pay.pangalanSaAccount")}
+        testID="payout-name"
         value={name}
         onChangeText={setName}
         placeholder={t("pay.gayaNgNakalagaySaGcash")}
@@ -182,14 +191,24 @@ export function PayoutAccountCard({ defaultName }: { defaultName: string }) {
         </Pressable>
       )}
 
-      {error && <Text style={styles.error}>{error}</Text>}
+      {error && (
+        <Text style={styles.error} testID="payout-error">
+          {error}
+        </Text>
+      )}
       <PrimaryButton
+        testID="payout-save"
         label={t("pay.iSave")}
         onPress={() => save.mutate()}
         disabled={!canSave}
         loading={save.isPending}
       />
-      <PrimaryButton label={t("pay.huwagNa")} variant="quiet" onPress={() => setEditing(false)} />
+      <PrimaryButton
+        label={t("pay.huwagNa")}
+        variant="quiet"
+        testID="payout-cancel"
+        onPress={() => setEditing(false)}
+      />
     </View>
   );
 }

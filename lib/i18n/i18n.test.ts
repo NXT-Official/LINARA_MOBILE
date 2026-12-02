@@ -128,7 +128,7 @@ describe("translate", () => {
 
   it("fills placeholders, and leaves a missing one showing", () => {
     expect(translate("tl", "welcome.codeLength", { count: 6 })).toBe(
-      "Kailangan 6 characters ang invite code, po.",
+      "Kailangan ng 6 na letra o numero ang code, po.",
     );
     expect(translate("en", "language.current", {})).toBe("Language: {language}");
   });

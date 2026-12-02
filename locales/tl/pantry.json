@@ -123,7 +123,9 @@
     "chipAll": "Lahat",
     "chipToBuy": "Bibilhin",
     "chipBought": "Nabili na",
-    "chipLow": "Paubos"
+    "chipLow": "Paubos",
+    "priceNegative": "Hindi pwedeng negatibo ang presyo.",
+    "priceInvalid": "Ilagay ang presyo bilang numero, hal. 120 o 120.50."
   },
   "pantryCategory": {
     "rice": "Bigas at butil",

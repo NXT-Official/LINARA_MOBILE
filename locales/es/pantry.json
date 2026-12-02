@@ -125,7 +125,9 @@
     "chipAll": "Todo",
     "chipToBuy": "Para comprar",
     "chipBought": "Comprado",
-    "chipLow": "Se está acabando"
+    "chipLow": "Se está acabando",
+    "priceNegative": "El precio no puede ser negativo.",
+    "priceInvalid": "Escribe el precio como número, p. ej. 120 o 120.50."
   },
   "pantryCategory": {
     "rice": "Arroz y granos",

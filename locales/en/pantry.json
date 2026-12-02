@@ -124,7 +124,9 @@
     "chipAll": "All",
     "chipToBuy": "To buy",
     "chipBought": "Bought",
-    "chipLow": "Running low"
+    "chipLow": "Running low",
+    "priceNegative": "The price can't be negative.",
+    "priceInvalid": "Enter the price as a number, e.g. 120 or 120.50."
   },
   "pantryCategory": {
     "rice": "Rice & grains",

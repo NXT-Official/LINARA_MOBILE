@@ -146,6 +146,7 @@ export default function AppTabsLayout() {
         name="today"
         options={{
           title: t("tabs.today"),
+          tabBarButtonTestID: "tab-today",
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="checkmark-circle" size={size} color={color} />
           ),
@@ -156,6 +157,7 @@ export default function AppTabsLayout() {
         name="week"
         options={{
           title: t("tabs.week"),
+          tabBarButtonTestID: "tab-week",
           tabBarIcon: ({ color, size }) => <Ionicons name="calendar" size={size} color={color} />,
           ...lockedButton(t("tabs.week")),
         }}
@@ -164,6 +166,7 @@ export default function AppTabsLayout() {
         name="pantry"
         options={{
           title: t("tabs.pantry"),
+          tabBarButtonTestID: "tab-pantry",
           tabBarIcon: ({ color, size }) => <Ionicons name="basket" size={size} color={color} />,
           ...(employed && !pantryOpen
             ? {
@@ -184,6 +187,7 @@ export default function AppTabsLayout() {
         name="pay"
         options={{
           title: t("tabs.pay"),
+          tabBarButtonTestID: "tab-pay",
           tabBarIcon: ({ color, size }) => <Ionicons name="card" size={size} color={color} />,
           ...lockedButton(t("tabs.pay")),
         }}
@@ -192,6 +196,7 @@ export default function AppTabsLayout() {
         name="record"
         options={{
           title: t("tabs.record"),
+          tabBarButtonTestID: "tab-record",
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="document-text" size={size} color={color} />
           ),

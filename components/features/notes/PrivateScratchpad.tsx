@@ -22,6 +22,7 @@ import { promoteVoiceTask, transcribeAudio } from "@/services/voice-pipeline";
 import { enqueueSyncAction } from "@/services/sqlite-queue";
 import { isOffline } from "@/lib/network";
 import { Text } from "@/components/ui/text";
+import { useBackToClose } from "@/hooks/use-back-to-close";
 import { useT } from "@/lib/i18n/locale-context";
 
 /** A station name: each household keeps its own list (../LINARA/supabase/add-household-stations.sql). */
@@ -65,6 +66,7 @@ export function PrivateScratchpad({
   const [promotingId, setPromotingId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
+  useBackToClose(editingId !== null, () => setEditingId(null));
   const { isRecording, startRecording, stopRecording } = useAudioRecorder();
 
   const notesQuery = useQuery({

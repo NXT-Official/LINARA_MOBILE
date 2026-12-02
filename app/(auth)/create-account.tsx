@@ -24,11 +24,13 @@ export default function CreateAccountScreen() {
         title={t("create.title")}
         accent={t("create.titleAccent")}
         hint={t("create.subtitle")}
+        testID="create-heading"
       />
 
       <Choice
         icon="home-outline"
         tone="sage"
+        testID="create-choice-manager"
         title={t("create.employerTitle")}
         body={t("create.employerBody")}
         onPress={() => router.push({ pathname: "/manager", params: { signup: "1" } })}
@@ -36,6 +38,7 @@ export default function CreateAccountScreen() {
       <Choice
         icon="person-outline"
         tone="apricot"
+        testID="create-choice-member"
         title={t("create.helperTitle")}
         body={t("create.helperBody")}
         onPress={() => router.push("/(auth)/welcome")}
@@ -44,6 +47,7 @@ export default function CreateAccountScreen() {
       <SwitchLink
         question={t("create.haveAccount")}
         action={t("signIn.link")}
+        testID="create-signin-link"
         onPress={() => router.replace("/(auth)/sign-in")}
       />
     </AuthFrame>
@@ -56,7 +60,9 @@ function Choice({
   title,
   body,
   onPress,
+  testID,
 }: {
+  testID: string;
   icon: IconName;
   tone: "sage" | "apricot";
   title: string;
@@ -65,6 +71,7 @@ function Choice({
 }) {
   return (
     <PressFeedback
+      testID={testID}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${body}`}

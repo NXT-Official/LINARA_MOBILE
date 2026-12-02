@@ -89,6 +89,7 @@
     "walaPa": "Ninguno aún",
     "leaveDays_one": "{count} día",
     "leaveDays_many": "{count} días",
-    "leaveDays_other": "{count} días"
+    "leaveDays_other": "{count} días",
+    "flagNeedsReason": "Elige una opción arriba o escribe una nota antes de enviar."
   }
 }

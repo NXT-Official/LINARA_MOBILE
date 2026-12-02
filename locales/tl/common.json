@@ -87,7 +87,8 @@
     "noShiftHours": "Hindi pa naka-set ang oras ng shift mo, kaya hindi mabilang ang rest owed. Sabihan ang manager mo.",
     "alreadyStarted": "Nagsimula na ang leave na ito, kaya hindi na makakansela.",
     "onPayslip": "Nasa payslip na ang leave na ito, kaya hindi na makakansela.",
-    "alreadyDecided": "Napagpasyahan na ang request na ito."
+    "alreadyDecided": "Napagpasyahan na ang request na ito.",
+    "payHrHold": "Hindi ma-save ngayon. Pansamantalang naka-hold ang mga feature ng sahod at HR habang inaayos ayon sa batas. Subukan ulit mamaya."
   },
   "serviceError": {
     "offline": "Walang internet. Kumonekta muna, tapos subukan ulit.",

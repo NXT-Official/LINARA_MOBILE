@@ -2,6 +2,7 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 
+import { useBackToClose } from "@/hooks/use-back-to-close";
 import { useT } from "@/lib/i18n/locale-context";
 import { colors } from "@/lib/theme";
 import { signOutHelper } from "@/services/api/auth";
@@ -20,6 +21,8 @@ export function SignOutButton({ onConfirmShown }: { onConfirmShown?: () => void 
   const t = useT();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Back dismisses the "sure ka ba?" question instead of leaving the tab with it open.
+  useBackToClose(confirming && !loading, () => setConfirming(false));
 
   const signOut = async () => {
     setLoading(true);

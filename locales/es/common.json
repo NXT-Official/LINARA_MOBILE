@@ -87,7 +87,8 @@
     "noShiftHours": "Tu horario aún no está definido, así que no se puede contar el descanso pendiente. Avísale a tu encargado.",
     "alreadyStarted": "Este permiso ya empezó, así que no se puede cancelar.",
     "onPayslip": "Este permiso ya está en un recibo de pago, así que no se puede cancelar.",
-    "alreadyDecided": "Esta solicitud ya fue decidida."
+    "alreadyDecided": "Esta solicitud ya fue decidida.",
+    "payHrHold": "No se puede guardar ahora. Las funciones de pago y recursos humanos están en pausa mientras nos aseguramos de que cumplan la ley. Inténtalo más tarde."
   },
   "serviceError": {
     "offline": "No hay internet. Conéctate primero y vuelve a intentarlo.",

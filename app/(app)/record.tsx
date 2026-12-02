@@ -1,9 +1,20 @@
 import { useRef, useState } from "react";
-import { Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
+import {
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  View,
+  type TextInput as NativeTextInput,
+} from "react-native";
 import { router } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { useBackToClose } from "@/hooks/use-back-to-close";
+import { useInviteCheck } from "@/hooks/use-invite-check";
 import { useT } from "@/lib/i18n/locale-context";
+import { INVITE_CODE_LENGTH, cleanInviteCodeInput } from "@/lib/invite-code";
+import { cleanNoticeText, noticeHasReason } from "@/lib/notice-reason";
 import { KeyboardScrollView } from "@/components/ui/keyboard-screen";
 import { colors, fonts } from "@/lib/theme";
 import { formatDateFil, formatHoursMinutes, formatPeso, formatShiftTime } from "@/lib/format";
@@ -51,8 +62,6 @@ const FLAG_FIELDS: { value: TermsFlagField; label: MessageKey }[] = [
   { value: "employment", label: "record.flagEmployment" },
   { value: "other", label: "record.flagOther" },
 ];
-
-const INVITE_CODE_LENGTH = 6;
 
 const shortDate = formatDateFil;
 /** A "YYYY-MM-DD" column as that calendar day on the phone. */
@@ -150,15 +159,24 @@ function JoinHouseholdCard() {
   const t = useT();
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const inputRef = useRef<NativeTextInput>(null);
+  const { checking, check } = useInviteCheck();
 
-  const submit = () => {
-    const trimmed = code.trim().toUpperCase();
-    if (trimmed.length !== INVITE_CODE_LENGTH) {
-      setError(t("record.kailanganCharactersAngInviteCode", { INVITE_CODE_LENGTH }));
+  // Same as the sign-up code step: the code is looked up here, and the terms
+  // page opens only for one that resolved (QA 2026-12-02 F-03).
+  const submit = async () => {
+    const result = await check(
+      code,
+      t("record.kailanganCharactersAngInviteCode", { INVITE_CODE_LENGTH }),
+    );
+    if (result.status === "busy") return;
+    if (result.status === "error") {
+      setError(result.message);
+      inputRef.current?.focus();
       return;
     }
     setError(null);
-    router.push({ pathname: "/(auth)/review-terms", params: { code: trimmed } });
+    router.push({ pathname: "/(auth)/review-terms", params: { code } });
   };
 
   return (
@@ -168,19 +186,24 @@ function JoinHouseholdCard() {
       <TextField
         label={t("record.inviteCode")}
         value={code}
+        inputRef={inputRef}
         onChangeText={(text) => {
-          setCode(text.toUpperCase());
+          setCode(cleanInviteCodeInput(text).slice(0, INVITE_CODE_LENGTH));
           setError(null);
         }}
         error={error}
         hint={t("record.6NaLetraAtNumero")}
         autoCapitalize="characters"
         autoCorrect={false}
-        maxLength={INVITE_CODE_LENGTH}
         returnKeyType="go"
-        onSubmitEditing={submit}
+        onSubmitEditing={() => void submit()}
       />
-      <PrimaryButton label={t("record.tingnanAngTerms")} onPress={submit} disabled={!code.trim()} />
+      <PrimaryButton
+        label={t("record.tingnanAngTerms")}
+        onPress={() => void submit()}
+        loading={checking}
+        disabled={!code}
+      />
     </View>
   );
 }
@@ -263,15 +286,33 @@ function CurrentRecord({ employment }: { employment: Employment }) {
   });
 
   const [flagging, setFlagging] = useState(false);
-  const [field, setField] = useState<TermsFlagField>("wage");
+  // Nothing is chosen until she chooses: a preselected option would let an
+  // untouched form send a notice (QA 2026-12-02 F-02).
+  const [field, setField] = useState<TermsFlagField | null>(null);
   const [note, setNote] = useState("");
+  // Set the moment Send is accepted, before React re-renders the button as
+  // busy, so a fast double tap cannot send twice.
+  const sendingRef = useRef(false);
   const flagMutation = useMutation({
-    mutationFn: () => flagMyTerms(helperId, field, note.trim()),
+    mutationFn: () => flagMyTerms(helperId, field ?? "other", cleanNoticeText(note)),
     onSuccess: () => {
       setFlagging(false);
       setNote("");
+      setField(null);
+    },
+    onSettled: () => {
+      sendingRef.current = false;
     },
   });
+  const canSendFlag = noticeHasReason(field, note);
+  const sendFlag = () => {
+    if (sendingRef.current || flagMutation.isPending) return;
+    // The button is disabled without a reason; the handler refuses too.
+    if (!canSendFlag) return;
+    sendingRef.current = true;
+    flagMutation.mutate();
+  };
+  useBackToClose(flagging, () => setFlagging(false));
 
   const terms = termsQuery.data;
   const loading = termsQuery.isLoading || payslipsQuery.isLoading || doneQuery.isLoading;
@@ -394,7 +435,7 @@ function CurrentRecord({ employment }: { employment: Employment }) {
         ) : null}
 
         {flagging ? (
-          <View style={styles.flagForm}>
+          <View style={styles.flagForm} testID="notice-flag-form">
             <Text style={styles.flagTitle}>{t("record.alinAngMali")}</Text>
             <View style={styles.chips}>
               {FLAG_FIELDS.map((f) => {
@@ -402,6 +443,7 @@ function CurrentRecord({ employment }: { employment: Employment }) {
                 return (
                   <Pressable
                     key={f.value}
+                    testID={`notice-flag-option-${f.value}`}
                     onPress={() => setField(f.value)}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
@@ -419,25 +461,31 @@ function CurrentRecord({ employment }: { employment: Employment }) {
               value={note}
               onChangeText={setNote}
               placeholder={t("record.hal9000AngNapag")}
+              hint={canSendFlag ? undefined : t("record.flagNeedsReason")}
               maxLength={300}
               multiline
+              testID="notice-flag-note"
             />
             {flagMutation.isError ? (
               <Text style={styles.error}>{t("record.hindiNaipadalaSubukanUlit")}</Text>
             ) : null}
             <PrimaryButton
               label={t("record.ipadalaSaManager")}
+              testID="notice-flag-send"
               loading={flagMutation.isPending}
-              onPress={() => flagMutation.mutate()}
+              disabled={!canSendFlag}
+              onPress={sendFlag}
             />
             <PrimaryButton
               label={t("record.huwagNa")}
               variant="quiet"
+              testID="notice-flag-cancel"
               onPress={() => setFlagging(false)}
             />
           </View>
         ) : (
           <Pressable
+            testID="notice-flag-open"
             onPress={() => {
               flagMutation.reset();
               setFlagging(true);
@@ -535,6 +583,7 @@ function NoticeCard({
     mutationFn: () => withdrawNotice(helperId),
     onSuccess: refresh,
   });
+  useBackToClose(open && !noticeLastDay, () => setOpen(false));
 
   if (noticeLastDay) {
     return (
@@ -634,9 +683,13 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  rowLabel: { flexShrink: 1, fontSize: 14, color: colors.mutedInk },
+  // The label keeps its own width up to 60% of the row and wraps between words;
+  // the value takes what is left. Both used to shrink, and a short label next
+  // to a long value was squeezed until "Sweldo" broke mid-word at a large
+  // font size (QA 2026-12-02 F-06).
+  rowLabel: { flexShrink: 0, maxWidth: "60%", fontSize: 14, color: colors.mutedInk },
   rowValue: {
-    flexShrink: 1,
+    flex: 1,
     fontSize: 14,
     fontWeight: "700",
     color: colors.ink,

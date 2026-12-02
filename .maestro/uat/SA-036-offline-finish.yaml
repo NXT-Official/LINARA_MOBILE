@@ -21,7 +21,7 @@ onFlowComplete:
 - setAirplaneMode: disabled
 # Give the queue a moment to send it.
 - extendedWaitUntil:
-    visible: "Station ni .*"
+    visible: "Magandang .*"
     timeout: 20000
 - swipe:
     start: 50%, 30%

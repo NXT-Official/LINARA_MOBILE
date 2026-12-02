@@ -14,6 +14,9 @@ export const offlineSendText = (): string => tr(OFFLINE_SEND);
 
 const NOT_SENT: MessageKey = "requestError.notSent";
 
+/** The database's refusal while staff pay & HR is held (trigger `pay_hr_switch`). */
+export const PAY_HR_HOLD = /pay and hr features are temporarily disabled/i;
+
 const NETWORK = /network request failed|failed to fetch|fetch failed|timed? ?out|load failed/i;
 
 /** Known server refusals, in the helper's words. First match wins. */
@@ -54,7 +57,25 @@ const KNOWN: { match: RegExp; text: MessageKey }[] = [
     text: "requestError.onPayslip",
   },
   { match: /request was already/i, text: "requestError.alreadyDecided" },
+  // refuse_while_pay_hr_off() (../LINARA/supabase/add-pay-hr-switch.sql): the
+  // staff pay & HR hold. Not shown raw: it is English, and it names features
+  // a helper never asked for.
+  { match: PAY_HR_HOLD, text: "requestError.payHrHold" },
 ];
+
+/**
+ * What she reads when saving her payout account failed. Her GCash or Maya is
+ * NOT part of the pay & HR hold (../LINARA/supabase/separate-gcash-from-pay-hr.sql),
+ * so the hold's wording reaching her means that SQL is not applied on the
+ * database she is using. She reads a translated sentence either way. Other
+ * messages are the app's own (the number check) or the server's, as before.
+ */
+export function payoutSaveErrorMessage(raw: string | null | undefined): string {
+  const text = (raw ?? "").trim();
+  if (PAY_HR_HOLD.test(text)) return tr("requestError.payHrHold");
+  if (NETWORK.test(text)) return tr(OFFLINE_SEND);
+  return text === "" ? tr(NOT_SENT) : text;
+}
 
 export function requestErrorMessage(raw: string | null | undefined, offline: boolean): string {
   if (offline) return tr(OFFLINE_SEND);

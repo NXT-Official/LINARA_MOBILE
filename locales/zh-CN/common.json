@@ -87,7 +87,8 @@
     "noShiftHours": "你的上班时间还没设定，所以没法计算欠你的休息时间。请告诉你的管理人。",
     "alreadyStarted": "这次请假已经开始，不能取消了。",
     "onPayslip": "这次请假已经在工资单上，不能取消了。",
-    "alreadyDecided": "这个申请已经有结果了。"
+    "alreadyDecided": "这个申请已经有结果了。",
+    "payHrHold": "现在无法保存。薪资和人事功能暂时停用，我们正在确保它们符合法律规定。请稍后再试。"
   },
   "serviceError": {
     "offline": "没有网络。请先连接，然后再试。",

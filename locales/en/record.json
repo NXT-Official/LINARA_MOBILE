@@ -87,6 +87,7 @@
     "flagOther": "Other",
     "walaPa": "None yet",
     "leaveDays_one": "{count} day",
-    "leaveDays_other": "{count} days"
+    "leaveDays_other": "{count} days",
+    "flagNeedsReason": "Pick one above or write a note before sending."
   }
 }

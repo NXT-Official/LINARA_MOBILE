@@ -1,0 +1,32 @@
+# QA 2026-12-02 F-04: Android Back with the GCash form open closes the form and
+# stays on Sahod ko (it used to jump to Today and leave the form open
+# underneath). Saves nothing. Test helper.
+# Run: npm run test:device -- .maestro/helper-back-closes-payout-form.yaml
+appId: com.linara.mobile
+name: Helper Back closes the payout form
+tags:
+  - helper
+---
+- runFlow: common/sign-in-staff.yaml
+- tapOn:
+    id: "tab-pay"
+- extendedWaitUntil:
+    visible:
+      id: "payout-card"
+    timeout: 15000
+- tapOn:
+    id: "payout-edit"
+- assertVisible:
+    id: "payout-form"
+- pressKey: back
+# The form is closed, and this is still Sahod ko (Today's notes card is not shown).
+- assertNotVisible:
+    id: "payout-form"
+- assertVisible:
+    id: "payout-card"
+- assertNotVisible: "Sariling tala.*"
+# Back with nothing open is the ordinary Back: Today.
+- pressKey: back
+- extendedWaitUntil:
+    visible: "Sariling tala.*"
+    timeout: 10000
