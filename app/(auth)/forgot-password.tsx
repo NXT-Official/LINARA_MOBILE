@@ -84,6 +84,7 @@ export default function ForgotPasswordScreen() {
 
       {sentTo ? null : (
         <TextField
+          size="auth"
           label={t("common.email")}
           value={email}
           onChangeText={(text) => {
@@ -110,10 +111,12 @@ export default function ForgotPasswordScreen() {
       {sentTo ? (
         <>
           <PrimaryButton
+            size="auth"
             label={t("common.backToSignIn")}
             onPress={() => router.replace("/(auth)/sign-in")}
           />
           <PrimaryButton
+            size="auth"
             label={wait > 0 ? t("forgot.resendIn", { seconds: wait }) : t("forgot.resend")}
             variant="secondary"
             loading={loading}
@@ -131,6 +134,7 @@ export default function ForgotPasswordScreen() {
       ) : (
         <>
           <PrimaryButton
+            size="auth"
             label={t("forgot.send")}
             loading={loading}
             disabled={!email.trim()}

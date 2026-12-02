@@ -2,7 +2,15 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { colors } from "./theme";
+import {
+  AUTH_DESIGN_WIDTH,
+  authMetrics,
+  authScale,
+  colors,
+  disabledButton,
+  focusRing,
+  placeholderColor,
+} from "./theme";
 
 const HEX = /^#[0-9A-F]{6}$/i;
 
@@ -122,6 +130,102 @@ describe("contrast helper", () => {
   });
 });
 
+describe("disabled button and placeholder", () => {
+  it("the disabled label is at least 3:1 against the disabled fill", () => {
+    expect(contrast(disabledButton.label, disabledButton.background)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("uses the agreed disabled look, not white words on the green at 45%", () => {
+    expect(disabledButton).toEqual({ background: "#DCE8DC", label: "#55625A" });
+    // The rejected look: white on the header green at 45% over white.
+    expect(contrast("#FFFFFF", over(colors.headerGreen, 0.45, "#FFFFFF"))).toBeLessThan(3);
+  });
+
+  it("the button sets the colours itself instead of dimming with opacity", () => {
+    const src = readFileSync(
+      new URL("../components/ui/primary-button.tsx", import.meta.url),
+      "utf8",
+    );
+    expect(src).not.toMatch(/opacity:\s*0\.[0-9]/);
+    expect(src).toContain("disabledButton.background");
+    expect(src).toContain("disabledButton.label");
+  });
+
+  it("the placeholder is the drawings' faint grey and stays at 3:1 on the field", () => {
+    expect(placeholderColor).toBe("#7C877F");
+    expect(contrast(placeholderColor, colors.sand)).toBeGreaterThanOrEqual(3);
+    expect(contrast(placeholderColor, colors.cardCream)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("the cursor and selection are the header green", () => {
+    const src = readFileSync(new URL("../components/ui/text-field.tsx", import.meta.url), "utf8");
+    expect(src).toContain("cursorColor={colors.headerGreen}");
+    expect(src).toContain('SELECTION_COLOR = "#3D5A4559"');
+  });
+});
+
+describe("sign-in screen scale (drawings are 375 pt wide)", () => {
+  it("is 1 at the drawing's width and follows the window width", () => {
+    expect(AUTH_DESIGN_WIDTH).toBe(375);
+    expect(authScale(375)).toBe(1);
+    // The Pixel-class test device: 1280 px at 3 px per pt.
+    expect(authScale(1280 / 3)).toBeCloseTo(1.1378, 3);
+  });
+
+  it("is clamped, and survives junk widths", () => {
+    expect(authScale(200)).toBe(0.9);
+    expect(authScale(2000)).toBe(1.3);
+    for (const bad of [0, -5, Number.NaN, Number.POSITIVE_INFINITY]) expect(authScale(bad)).toBe(1);
+  });
+
+  it("holds the sizes measured in the drawings (pt at 375 wide)", () => {
+    expect(authMetrics).toMatchObject({
+      cardMargin: 16,
+      cardPadTop: 23,
+      cardPadX: 21,
+      cardRadius: 20,
+      headerOverlap: 72,
+      headerRadius: 28,
+      headingSize: 23,
+      fieldHeight: 50,
+      fieldRadius: 13,
+      buttonHeight: 50,
+      buttonRadius: 12,
+      logoSize: 48,
+      backSize: 38,
+      chipHeight: 31.5,
+      chipMinWidth: 57,
+    });
+  });
+
+  it("every metric is a positive finite number", () => {
+    for (const [key, value] of Object.entries(authMetrics))
+      expect([key, Number.isFinite(value)]).toEqual([key, true]);
+  });
+});
+
+describe("focused field ring", () => {
+  it("is the drawing's dark green border with a soft grey halo, 1.5 pt wide, with room reserved", () => {
+    expect(focusRing.border).toBe("#3D5A45");
+    expect(focusRing.border).toBe(colors.headerGreen);
+    expect(focusRing.halo).toBe("#EBEDEC");
+    expect(focusRing.borderWidth).toBe(1.5);
+    expect(focusRing.haloWidth).toBeGreaterThanOrEqual(3);
+    expect(focusRing.haloWidth).toBeLessThanOrEqual(4);
+  });
+
+  it("the border stands out from the card (3:1 for a control edge), the halo stays quiet", () => {
+    expect(contrast(focusRing.border, colors.cardCream)).toBeGreaterThanOrEqual(3);
+    expect(contrast(focusRing.halo, colors.cardCream)).toBeLessThan(1.3);
+  });
+
+  it("the logo tile is the header green with a thin light outline, not the darker deep green", () => {
+    const src = readFileSync(new URL("../components/ui/auth-frame.tsx", import.meta.url), "utf8");
+    expect(src).toMatch(/logoTile:\s*\{[^}]*backgroundColor:\s*colors\.headerGreen,/s);
+    expect(src).not.toContain("headerGreenDeep");
+  });
+});
+
 describe("text on the sign-in screens meets WCAG AA", () => {
   const AA = 4.5;
   // The lightest the green gets under a circle and under the language chip,
@@ -148,14 +252,13 @@ describe("text on the sign-in screens meets WCAG AA", () => {
     ["heading and field text on the card", colors.ink, colors.cardCream],
     ["field text, unfocused", colors.ink, colors.sand],
     ["hint and switch question", colors.mutedInk, colors.cardCream],
-    ["placeholder, unfocused field", colors.mutedInk, colors.sand],
     ["legal line", colors.mutedInk, colors.sand],
     ["legal links", colors.ink, colors.sand],
     ["field labels and links", colors.headerGreen, colors.cardCream],
     ["error text on the card", colors.terracottaInk, colors.cardCream],
     ["error text on the page", colors.terracottaInk, colors.sand],
     ["wordmark", colors.cardCream, circleGreen],
-    ["tagline", colors.sageTint, circleGreen],
+    ["tagline (white at 80%)", over("#FFFFFF", 0.8, circleGreen), circleGreen],
     ["language code on its chip", colors.cardCream, chipGreen],
     ["choice title", colors.ink, colors.cardCream],
     ["choice body", colors.mutedInk, colors.cardCream],

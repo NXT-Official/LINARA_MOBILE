@@ -338,8 +338,8 @@ const styles = StyleSheet.create({
   },
   fieldLabel: {
     fontSize: 13,
-    fontWeight: "700",
-    color: colors.mutedInk,
+    fontWeight: "500",
+    color: colors.ink,
   },
   chips: {
     flexDirection: "row",

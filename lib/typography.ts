@@ -27,3 +27,12 @@ export function bodyFontFor(
   // bold file again and iOS fall back to the system font.
   return { fontFamily: family, fontWeight: "normal" as const };
 }
+
+/**
+ * A phrase that must stay on one line (a link such as "Mga Tuntunin"): its
+ * spaces become no-break spaces, so a line wraps before or after the phrase,
+ * never inside it. Android's line breaker honours U+00A0.
+ */
+export function noBreak(text: string): string {
+  return text.replace(/[ \t]+/g, " ");
+}

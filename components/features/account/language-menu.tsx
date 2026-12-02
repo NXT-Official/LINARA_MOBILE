@@ -1,19 +1,39 @@
-import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import {
+  BackHandler,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
-import { colors } from "@/lib/theme";
+import { authMetrics as m, authScale, colors } from "@/lib/theme";
 import { LOCALES, localeChipCode, localeLabel } from "@/lib/i18n/locales";
 import { useLocale, useT } from "@/lib/i18n/locale-context";
 import { Text } from "@/components/ui/text";
 
+/** Where the list drops if the chip's position can't be measured. */
+const CHIP_FALLBACK_TOP = 96;
+/** Gap between the chip and the list under it, and the list's margin to the screen's edges. */
+const LIST_GAP = 8;
+const SCREEN_MARGIN = 16;
+
 /**
- * Picks the app's language, as the Business Console's menu does. Opens in
- * place rather than as a dialog, so hardware Back never has a sheet to close.
+ * Picks the app's language, as the Business Console's menu does. The inline
+ * menu opens in place and hardware Back closes it before leaving the screen.
  * Each option is written in its own language. `onOpen` lets a screen bring
  * the opened list into view when the menu sits at its bottom (QA staging-1103 F3).
  * `variant="chip"` is the sign-in frame's top-right chip (translate icon and the
- * language code, "EN"); its list drops down over the screen from the chip.
+ * language code, "EN"); its list drops from the chip inside a transparent
+ * Modal, so it is drawn above everything on both platforms (no zIndex or
+ * elevation fight with the card), a tap outside closes it, and Android Back
+ * reaches `onRequestClose` first. The list sits 8 pt under the chip, its right
+ * edge on the chip's right edge, never closer than 16 pt to a screen edge; if
+ * the screen is short it is capped in height and scrolls. The chip is the
+ * drawing's size times `authScale`.
  */
 export function LanguageMenu({
   onOpen,
@@ -23,24 +43,113 @@ export function LanguageMenu({
   const t = useT();
   const [open, setOpen] = useState(false);
   const chip = variant === "chip";
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const k = authScale(windowWidth);
+  const chipRef = useRef<View>(null);
+  // Where the chip sits in the window, measured when the menu opens.
+  const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null);
+
+  // The inline list has no window of its own: Back must close it first.
+  useEffect(() => {
+    if (chip || !open) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      setOpen(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [chip, open]);
+
+  const toggle = () => {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    if (onOpen) requestAnimationFrame(onOpen);
+    if (!chip) {
+      setOpen(true);
+      return;
+    }
+    const node = chipRef.current;
+    const show = (top: number, right: number) => {
+      setAnchor({ top, right });
+      setOpen(true);
+    };
+    if (!node) return show(CHIP_FALLBACK_TOP, 16);
+    node.measureInWindow((x, y, w, h) => {
+      // Measuring can report zeros before layout; fall back to a sane spot.
+      if (!w && !h) return show(CHIP_FALLBACK_TOP, 16);
+      show(y + h + LIST_GAP, Math.max(SCREEN_MARGIN, windowWidth - (x + w)));
+    });
+  };
+
+  // Room under the anchor down to the bottom margin (at least a couple of rows).
+  const top = anchor?.top ?? CHIP_FALLBACK_TOP;
+  const maxHeight = Math.max(100, windowHeight - top - SCREEN_MARGIN);
+  const Rows = chip ? ScrollView : View;
+  const list = (
+    <View
+      style={[
+        styles.list,
+        chip && styles.chipList,
+        chip && anchor ? anchor : null,
+        chip && { maxWidth: windowWidth - 2 * SCREEN_MARGIN },
+      ]}
+      accessibilityRole="radiogroup"
+    >
+      <Rows
+        {...(chip
+          ? { style: { maxHeight }, bounces: false, showsVerticalScrollIndicator: false }
+          : {})}
+      >
+        {LOCALES.map((l) => {
+          const selected = l.code === locale;
+          return (
+            <Pressable
+              key={l.code}
+              onPress={() => {
+                setLocale(l.code);
+                setOpen(false);
+              }}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selected }}
+              style={styles.option}
+            >
+              <Text style={[styles.optionText, selected && styles.optionSelected]}>{l.label}</Text>
+              {selected ? <Ionicons name="checkmark" size={18} color={colors.pineTeal} /> : null}
+            </Pressable>
+          );
+        })}
+      </Rows>
+    </View>
+  );
 
   return (
     <View style={chip ? styles.chipWrap : styles.wrap}>
       <Pressable
-        onPress={() => {
-          if (!open && onOpen) requestAnimationFrame(onOpen);
-          setOpen((o) => !o);
-        }}
+        ref={chipRef}
+        collapsable={false}
+        onPress={toggle}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         accessibilityLabel={t("language.current", { language: localeLabel(locale) })}
         hitSlop={8}
-        style={chip ? styles.chip : styles.toggle}
+        style={[
+          chip ? styles.chip : styles.toggle,
+          chip && {
+            minHeight: m.chipHeight * k,
+            minWidth: m.chipMinWidth * k,
+            paddingHorizontal: m.chipPadX * k,
+            gap: m.chipGap * k,
+            borderRadius: (m.chipHeight * k) / 2,
+          },
+        ]}
       >
         {chip ? (
           <>
-            <Ionicons name="language" size={18} color={colors.cardCream} />
-            <Text style={styles.chipText}>{localeChipCode(locale)}</Text>
+            <Ionicons name="language" size={m.chipIcon * k} color={colors.cardCream} />
+            <Text style={[styles.chipText, { fontSize: m.chipFont * k }]}>
+              {localeChipCode(locale)}
+            </Text>
           </>
         ) : (
           <>
@@ -56,29 +165,24 @@ export function LanguageMenu({
           </>
         )}
       </Pressable>
-      {open ? (
-        <View style={[styles.list, chip && styles.chipList]} accessibilityRole="radiogroup">
-          {LOCALES.map((l) => {
-            const selected = l.code === locale;
-            return (
-              <Pressable
-                key={l.code}
-                onPress={() => {
-                  setLocale(l.code);
-                  setOpen(false);
-                }}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: selected }}
-                style={styles.option}
-              >
-                <Text style={[styles.optionText, selected && styles.optionSelected]}>
-                  {l.label}
-                </Text>
-                {selected ? <Ionicons name="checkmark" size={18} color={colors.pineTeal} /> : null}
-              </Pressable>
-            );
-          })}
-        </View>
+      {open && !chip ? list : null}
+      {chip ? (
+        <Modal
+          visible={open}
+          transparent
+          statusBarTranslucent
+          navigationBarTranslucent
+          animationType="none"
+          onRequestClose={() => setOpen(false)}
+        >
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.back")}
+          />
+          {list}
+        </Modal>
       ) : null}
     </View>
   );
@@ -93,7 +197,7 @@ const styles = StyleSheet.create({
     gap: 6,
     minHeight: 44,
   },
-  chipWrap: { alignItems: "flex-end", zIndex: 10 },
+  chipWrap: { alignItems: "flex-end" },
   chip: {
     flexDirection: "row",
     alignItems: "center",
@@ -106,7 +210,18 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.12)",
   },
   chipText: { fontSize: 12, fontWeight: "700", color: colors.cardCream },
-  chipList: { position: "absolute", top: 44, right: 0, minWidth: 180, elevation: 6, zIndex: 10 },
+  // Positioned from the chip's measured spot (top and right come from state).
+  chipList: {
+    position: "absolute",
+    top: CHIP_FALLBACK_TOP,
+    right: 16,
+    minWidth: 124,
+    elevation: 8,
+    shadowColor: colors.ink,
+    shadowOpacity: 0.12,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+  },
   toggleText: { fontSize: 14, fontWeight: "700", color: colors.pineTeal },
   list: {
     borderRadius: 16,

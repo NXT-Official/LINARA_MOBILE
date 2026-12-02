@@ -138,7 +138,7 @@ export function PrivacyAccountCard({
           />
           <PrimaryButton
             label={t("record.huwagNa")}
-            variant="secondary"
+            variant="quiet"
             onPress={() => setAsking(false)}
           />
         </>

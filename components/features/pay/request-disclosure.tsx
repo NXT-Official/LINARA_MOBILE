@@ -1,9 +1,7 @@
 import { useEffect, type ReactNode } from "react";
-import { BackHandler, Pressable, StyleSheet, View } from "react-native";
+import { BackHandler, StyleSheet, View } from "react-native";
 
-import { colors, fonts } from "@/lib/theme";
 import { PrimaryButton } from "@/components/ui/primary-button";
-import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/i18n/locale-context";
 
 /**
@@ -54,14 +52,11 @@ export function RequestDisclosure({
   return (
     <View style={styles.fields}>
       {children}
-      <Pressable
+      <PrimaryButton
+        label={t("pay.huwagNaLang")}
+        variant="quiet"
         onPress={() => onOpenChange(false)}
-        hitSlop={8}
-        accessibilityRole="button"
-        style={styles.close}
-      >
-        <Text style={styles.closeText}>{t("pay.huwagNaLang")}</Text>
-      </Pressable>
+      />
     </View>
   );
 }
@@ -69,14 +64,5 @@ export function RequestDisclosure({
 const styles = StyleSheet.create({
   fields: {
     gap: 10,
-  },
-  close: {
-    alignSelf: "center",
-    paddingVertical: 6,
-  },
-  closeText: {
-    fontSize: 14,
-    fontFamily: fonts.bodyBold,
-    color: colors.mutedInk,
   },
 });

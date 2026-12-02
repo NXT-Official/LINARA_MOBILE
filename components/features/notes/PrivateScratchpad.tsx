@@ -217,7 +217,7 @@ export function PrivateScratchpad({
                         />
                         <PrimaryButton
                           label={t("today.huwagNa")}
-                          variant="secondary"
+                          variant="quiet"
                           style={styles.actionButton}
                           onPress={() => setEditingId(null)}
                         />

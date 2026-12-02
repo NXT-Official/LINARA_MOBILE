@@ -197,7 +197,7 @@ export function ActiveFocusCard({
                 closeAsk();
               }}
             />
-            <PrimaryButton label={t("today.huwagNa")} variant="secondary" onPress={closeAsk} />
+            <PrimaryButton label={t("today.huwagNa")} variant="quiet" onPress={closeAsk} />
           </View>
         ) : (
           !editing && (

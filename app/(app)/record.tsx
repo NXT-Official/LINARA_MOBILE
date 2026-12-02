@@ -432,7 +432,7 @@ function CurrentRecord({ employment }: { employment: Employment }) {
             />
             <PrimaryButton
               label={t("record.huwagNa")}
-              variant="secondary"
+              variant="quiet"
               onPress={() => setFlagging(false)}
             />
           </View>
@@ -596,11 +596,7 @@ function NoticeCard({
         disabled={!lastDay}
         onPress={() => give.mutate()}
       />
-      <PrimaryButton
-        label={t("record.huwagNa")}
-        variant="secondary"
-        onPress={() => setOpen(false)}
-      />
+      <PrimaryButton label={t("record.huwagNa")} variant="quiet" onPress={() => setOpen(false)} />
     </View>
   );
 }

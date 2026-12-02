@@ -83,7 +83,7 @@ export function EditTaskForm({
         disabled={!changed}
         onPress={() => at && onSave({ scheduledStart: at.toISOString(), notes: nextNotes })}
       />
-      <PrimaryButton label={t("today.huwagNa")} variant="secondary" onPress={onCancel} />
+      <PrimaryButton label={t("today.huwagNa")} variant="quiet" onPress={onCancel} />
     </View>
   );
 }

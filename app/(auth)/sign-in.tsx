@@ -55,6 +55,7 @@ export default function SignInScreen() {
       <AuthHeading title={t("signIn.title")} accent={t("signIn.titleAccent")} />
 
       <TextField
+        size="auth"
         label={t("common.email")}
         value={email}
         onChangeText={(text) => {
@@ -69,6 +70,7 @@ export default function SignInScreen() {
         textContentType="emailAddress"
       />
       <TextField
+        size="auth"
         label={t("common.password")}
         labelAction={{ label: t("signIn.forgot"), onPress: forgotPassword }}
         value={password}
@@ -91,6 +93,7 @@ export default function SignInScreen() {
       ) : null}
 
       <PrimaryButton
+        size="auth"
         label={t("signIn.submit")}
         loading={loading}
         disabled={!email.trim() || !password}

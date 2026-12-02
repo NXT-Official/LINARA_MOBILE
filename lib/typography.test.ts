@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { bodyFontFor } from "./typography";
+import { bodyFontFor, noBreak } from "./typography";
 import { fonts } from "./theme";
 
 describe("bodyFontFor", () => {
@@ -83,5 +83,22 @@ describe("fonts", () => {
       "Poppins_600SemiBold",
       "Poppins_700Bold",
     ]);
+  });
+});
+
+describe("noBreak", () => {
+  it("joins the words of a link with no-break spaces", () => {
+    expect(noBreak("Mga Tuntunin")).toBe("Mga\u00A0Tuntunin");
+    expect(noBreak("Patakaran sa Privacy")).toBe("Patakaran\u00A0sa\u00A0Privacy");
+  });
+
+  it("leaves nothing a line could break at, even for tabs and runs of spaces", () => {
+    expect(/[ \t]/.test(noBreak("a  b\tc d"))).toBe(false);
+  });
+
+  it("leaves a single word, CJK and the empty string alone", () => {
+    expect(noBreak("Terms")).toBe("Terms");
+    expect(noBreak("利用規約")).toBe("利用規約");
+    expect(noBreak("")).toBe("");
   });
 });

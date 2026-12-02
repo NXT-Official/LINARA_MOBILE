@@ -32,7 +32,7 @@ export default function WelcomeScreen() {
   };
 
   return (
-    <AuthFrame>
+    <AuthFrame legal>
       <AuthHeading
         title={t("welcome.title")}
         accent={t("welcome.titleAccent")}
@@ -40,6 +40,7 @@ export default function WelcomeScreen() {
       />
 
       <TextField
+        size="auth"
         label={t("welcome.codeLabel")}
         value={code}
         onChangeText={(text) => {
@@ -56,7 +57,12 @@ export default function WelcomeScreen() {
         onSubmitEditing={submitCode}
       />
 
-      <PrimaryButton label={t("welcome.continue")} onPress={submitCode} disabled={!code.trim()} />
+      <PrimaryButton
+        size="auth"
+        label={t("welcome.continue")}
+        onPress={submitCode}
+        disabled={!code.trim()}
+      />
 
       <SwitchLink
         question={t("create.haveAccount")}

@@ -1,7 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
-import { colors } from "@/lib/theme";
+import { colors, placeholderColor } from "@/lib/theme";
 import { Text, TextInput } from "@/components/ui/text";
 import { useT } from "@/lib/i18n/locale-context";
 import type { MessageKey } from "@/lib/i18n/instance";
@@ -37,7 +37,7 @@ export function ListFilter<K extends string>({
           value={query}
           onChangeText={onQuery}
           placeholder={t("pantry.hanapin")}
-          placeholderTextColor={colors.mutedInk}
+          placeholderTextColor={placeholderColor}
           autoCorrect={false}
           style={styles.searchInput}
           accessibilityLabel={t("pantry.hanapin2")}
@@ -92,11 +92,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    minHeight: 44,
-    borderRadius: 14,
-    borderWidth: 1,
+    // The same box as TextField, so every field in the app reads alike.
+    minHeight: 50,
+    borderRadius: 10,
+    borderWidth: 1.5,
     borderColor: colors.border,
-    backgroundColor: colors.cardCream,
+    backgroundColor: colors.sand,
     paddingHorizontal: 12,
   },
   searchInput: {
@@ -105,8 +106,11 @@ const styles = StyleSheet.create({
     color: colors.ink,
     paddingVertical: 8,
   },
+  // End padding: the last chip stops short of the edge, and a chip cut off by
+  // the edge reads as "more to the right".
   chips: {
     gap: 6,
+    paddingRight: 40,
   },
   chip: {
     borderRadius: 999,

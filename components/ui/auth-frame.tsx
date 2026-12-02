@@ -15,22 +15,31 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useT } from "@/lib/i18n/locale-context";
 import { textParts } from "@/lib/i18n/translate";
 import { PRIVACY_URL, TERMS_URL } from "@/lib/legal";
-import { colors, fonts } from "@/lib/theme";
+import { authMetrics as m, authScale, colors, fonts } from "@/lib/theme";
+import { noBreak } from "@/lib/typography";
+import { LOGO_TILE_RADIUS, LOGO_VIEWBOX, logoBar, logoSegments } from "@/lib/logo-mark";
 import { LanguageMenu } from "@/components/features/account/language-menu";
 import { KEYBOARD_BEHAVIOR } from "@/components/ui/keyboard-screen";
 import { PressFeedback } from "@/components/ui/press-feedback";
 import { Text } from "@/components/ui/text";
 
-/** How far the white card rises over the green top. */
-const CARD_OVERLAP = 84;
-/** Gap between the logo line and the card's top edge. */
-const LOGO_TO_CARD = 32;
+/**
+ * Every size here is the drawing's (375 pt wide, lib/theme `authMetrics`) times
+ * `authScale(window width)`, so the screen keeps the drawing's proportions on
+ * a wider phone. Vertical positions are measured from the bottom of the status
+ * bar (`insets.top`), as the drawing's are.
+ */
+function useScale(): number {
+  return authScale(useWindowDimensions().width);
+}
 
 /**
- * The frame shared by the sign-in screens (drawing: presko-haven-ref page 5):
+ * The frame shared by the sign-in screens (drawing: household-manager hm-02):
  * a green top with soft circles, back button and language chip, the logo
  * line, and a white card that overlaps the green and holds the screen's form
- * (the children). `legal` adds the "By continuing, you agree to our Terms and
+ * (the children). Stacking is by sibling order alone, which both platforms
+ * honour: the green is first, the card after it (negative top margin, so it is
+ * drawn over the green), and the language list lives in its own Modal. `legal` adds the "By continuing, you agree to our Terms and
  * Privacy Policy" line at the bottom. Fluid: no fixed widths, the circles
  * scale with the window, and the whole thing scrolls above the keyboard.
  */
@@ -38,6 +47,8 @@ export function AuthFrame({ children, legal }: { children: ReactNode; legal?: bo
   const t = useT();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const k = useScale();
+  const brandStyle = [styles.brand, { fontSize: m.brandFont * k, lineHeight: m.brandLine * k }];
 
   // The sign-in layout pads every screen below the status bar; the green runs
   // up under it, and the bar's icons turn light for as long as this is shown.
@@ -63,45 +74,72 @@ export function AuthFrame({ children, legal }: { children: ReactNode; legal?: bo
           <View
             style={[
               styles.header,
-              { paddingTop: insets.top + 12, paddingBottom: CARD_OVERLAP + LOGO_TO_CARD },
+              {
+                paddingTop: insets.top + m.headerPadTop * k,
+                paddingBottom: (m.headerOverlap + m.logoToCard) * k,
+                paddingHorizontal: m.headerPadX * k,
+                borderBottomLeftRadius: m.headerRadius * k,
+                borderBottomRightRadius: m.headerRadius * k,
+              },
             ]}
           >
-            <View style={styles.circles} pointerEvents="none">
+            <View
+              style={[
+                styles.circles,
+                {
+                  borderBottomLeftRadius: m.headerRadius * k,
+                  borderBottomRightRadius: m.headerRadius * k,
+                },
+              ]}
+              pointerEvents="none"
+            >
               <View
                 style={[
-                  styles.circleDeep,
+                  styles.circleLight,
                   {
-                    width: width * 0.95,
-                    height: width * 0.95,
+                    width: width * 0.72,
+                    height: width * 0.72,
                     borderRadius: width,
-                    left: -width * 0.5,
-                    top: -width * 0.58,
+                    left: width * 0.51,
+                    top: -width * 0.175,
                   },
                 ]}
               />
               <View
                 style={[
-                  styles.circleLight,
+                  styles.circleSmall,
                   {
-                    width: width * 1.1,
-                    height: width * 1.1,
+                    width: width * 0.52,
+                    height: width * 0.52,
                     borderRadius: width,
-                    left: width * 0.43,
-                    top: -width * 0.4,
+                    left: -width * 0.16,
+                    bottom: -width * 0.226,
                   },
                 ]}
               />
             </View>
 
-            <View style={styles.topRow}>
+            <View style={[styles.topRow, { minHeight: m.backSize * k }]}>
               {canGoBack ? (
                 <PressFeedback
                   onPress={() => router.back()}
                   accessibilityRole="button"
                   accessibilityLabel={t("common.back")}
-                  style={styles.back}
+                  style={[
+                    styles.back,
+                    {
+                      width: m.backSize * k,
+                      height: m.backSize * k,
+                      borderRadius: m.backRadius * k,
+                    },
+                  ]}
+                  hitSlop={4}
                 >
-                  <Ionicons name="chevron-back" size={22} color={colors.cardCream} />
+                  <Ionicons
+                    name="chevron-back"
+                    size={Math.round(22 * k)}
+                    color={colors.cardCream}
+                  />
                 </PressFeedback>
               ) : (
                 <View />
@@ -109,18 +147,40 @@ export function AuthFrame({ children, legal }: { children: ReactNode; legal?: bo
               <LanguageMenu variant="chip" />
             </View>
 
-            <View style={styles.logoRow}>
-              <LogoMark />
+            <View style={[styles.logoRow, { marginTop: m.backToLogo * k, gap: m.logoGap * k }]}>
+              <LogoMark size={m.logoSize * k} />
               <View style={styles.logoText}>
                 {/* The name, the same in every language. */}
                 {/* eslint-disable-next-line i18next/no-literal-string */}
-                <Text style={styles.brand}>Linara</Text>
-                <Text style={styles.tagline}>{t("frame.tagline")}</Text>
+                <Text style={brandStyle}>Linara</Text>
+                <Text
+                  style={[
+                    styles.tagline,
+                    { fontSize: m.taglineFont * k, lineHeight: m.taglineLine * k },
+                  ]}
+                >
+                  {t("frame.tagline")}
+                </Text>
               </View>
             </View>
           </View>
 
-          <View style={styles.card}>{children}</View>
+          <View
+            style={[
+              styles.card,
+              {
+                marginHorizontal: m.cardMargin * k,
+                marginTop: -m.headerOverlap * k,
+                paddingTop: m.cardPadTop * k,
+                paddingHorizontal: m.cardPadX * k,
+                paddingBottom: m.cardPadBottom * k,
+                borderRadius: m.cardRadius * k,
+                gap: m.cardGap * k,
+              },
+            ]}
+          >
+            {children}
+          </View>
 
           <View style={styles.spacer} />
           {legal ? (
@@ -134,15 +194,48 @@ export function AuthFrame({ children, legal }: { children: ReactNode; legal?: bo
   );
 }
 
-/** The logo tile: apricot hinge over a cream stem, on the deep green. */
-function LogoMark() {
+/**
+ * The Linara mark: apricot roof zigzag over a cream bar on the deep green tile
+ * with a thin light outline. Geometry is the web SVG's (lib/logo-mark.ts), drawn
+ * with rounded, rotated views because the app has no SVG library.
+ */
+function LogoMark({ size }: { size: number }) {
+  const segments = logoSegments(size);
+  const bar = logoBar(size);
+  const radius = (LOGO_TILE_RADIUS / LOGO_VIEWBOX) * size;
   return (
-    <View style={styles.logoTile} accessibilityElementsHidden importantForAccessibility="no">
-      <View style={styles.logoHinge}>
-        <View style={[styles.logoHingeArm, styles.logoHingeLeft]} />
-        <View style={[styles.logoHingeArm, styles.logoHingeRight]} />
-      </View>
-      <View style={styles.logoStem} />
+    <View
+      style={[styles.logoTile, { width: size, height: size, borderRadius: radius }]}
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+    >
+      {segments.map((seg, i) => (
+        <View
+          key={i}
+          style={{
+            position: "absolute",
+            left: seg.left,
+            top: seg.top,
+            width: seg.width,
+            height: seg.height,
+            borderRadius: seg.radius,
+            backgroundColor: colors.apricot,
+            transform: [{ rotate: `${seg.angle}deg` }],
+          }}
+        />
+      ))}
+      <View
+        style={{
+          position: "absolute",
+          left: bar.left,
+          top: bar.top,
+          width: bar.width,
+          height: bar.height,
+          borderRadius: bar.radius,
+          backgroundColor: colors.cream,
+        }}
+      />
+      <View style={[styles.logoOutline, { borderRadius: radius }]} pointerEvents="none" />
     </View>
   );
 }
@@ -161,7 +254,7 @@ function LegalLine({ bottomInset }: { bottomInset: number }) {
             style={styles.legalLink}
             onPress={() => void Linking.openURL(part.name === "terms" ? TERMS_URL : PRIVACY_URL)}
           >
-            {part.name === "terms" ? t("frame.legalTerms") : t("frame.legalPrivacy")}
+            {noBreak(part.name === "terms" ? t("frame.legalTerms") : t("frame.legalPrivacy"))}
           </Text>
         ),
       )}
@@ -182,9 +275,13 @@ export function AuthHeading({
   accent: string;
   hint?: string;
 }) {
+  const k = useScale();
   return (
-    <View style={styles.headingWrap}>
-      <Text style={styles.heading} accessibilityRole="header">
+    <View style={{ gap: 7 * k, marginBottom: (hint ? 6 : 3) * k }}>
+      <Text
+        style={[styles.heading, { fontSize: m.headingSize * k, lineHeight: m.headingLine * k }]}
+        accessibilityRole="header"
+      >
         {textParts(title).map((part, i) =>
           typeof part === "string" ? (
             part
@@ -195,7 +292,11 @@ export function AuthHeading({
           ),
         )}
       </Text>
-      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+      {hint ? (
+        <Text style={[styles.hint, { fontSize: m.hintSize * k, lineHeight: m.hintLine * k }]}>
+          {hint}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -210,14 +311,17 @@ export function SwitchLink({
   action: string;
   onPress: () => void;
 }) {
+  const k = useScale();
   return (
     <PressFeedback
       onPress={onPress}
       accessibilityRole="link"
       accessibilityLabel={question ? `${question} ${action}` : action}
-      style={styles.switchLink}
+      // The 44 pt touch height stays; the negative margins pull the text to the
+      // drawn gaps (22 pt under the button, 29 pt above the card's edge).
+      style={[styles.switchLink, { minHeight: 44 * k, marginTop: -10 * k, marginBottom: -6 * k }]}
     >
-      <Text style={styles.switchText}>
+      <Text style={[styles.switchText, { fontSize: m.switchSize * k, lineHeight: 20 * k }]}>
         {question ? `${question} ` : ""}
         <Text style={styles.switchAction}>{action}</Text>
       </Text>
@@ -231,68 +335,58 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1 },
   header: {
     backgroundColor: colors.headerGreen,
-    paddingHorizontal: 20,
-    // Above the card so the language list can drop over it.
-    zIndex: 2,
   },
-  circles: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, overflow: "hidden" },
-  circleDeep: { position: "absolute", backgroundColor: colors.headerGreenDeep, opacity: 0.35 },
+  circles: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    overflow: "hidden",
+  },
+  // Plain low-opacity white: no blur, no gradient.
   circleLight: {
     position: "absolute",
     backgroundColor: "rgba(255,255,255,0.08)",
-    borderWidth: 1.5,
-    borderStyle: "dashed",
+    borderWidth: 1,
     borderColor: "rgba(255,255,255,0.3)",
   },
+  circleSmall: { position: "absolute", backgroundColor: "rgba(255,255,255,0.08)" },
   topRow: {
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
     justifyContent: "space-between",
-    minHeight: 44,
-    zIndex: 3,
   },
+  // The drawing's back button fill: white at 12% on the green.
   back: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: "rgba(255,255,255,0.12)",
   },
-  logoRow: { flexDirection: "row", alignItems: "center", gap: 14, marginTop: 20 },
-  logoText: { flex: 1, gap: 2 },
-  brand: { fontFamily: fonts.wordmark, fontSize: 18, color: colors.cardCream },
-  tagline: { fontSize: 12, lineHeight: 18, color: colors.sageTint },
+  logoRow: { flexDirection: "row", alignItems: "center" },
+  logoText: { flex: 1 },
+  brand: { fontFamily: fonts.wordmark, color: colors.cardCream },
+  tagline: { color: "rgba(255,255,255,0.8)" },
+  // The drawing's tile is the header green itself (sampled #3C5945), set off
+  // by a thin lighter outline.
   logoTile: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.headerGreenDeep,
+    backgroundColor: colors.headerGreen,
   },
-  logoHinge: { width: 16, height: 8, flexDirection: "row", justifyContent: "center" },
-  logoHingeArm: {
-    width: 9,
-    height: 3.5,
-    borderRadius: 2,
-    backgroundColor: colors.apricot,
-    marginTop: 2,
-  },
-  logoHingeLeft: { transform: [{ rotate: "32deg" }], marginRight: -2 },
-  logoHingeRight: { transform: [{ rotate: "-32deg" }], marginLeft: -2 },
-  logoStem: { width: 5, height: 14, borderRadius: 3, marginTop: 4, backgroundColor: colors.cream },
-  card: {
-    marginHorizontal: 18,
-    marginTop: -CARD_OVERLAP,
-    padding: 24,
-    gap: 16,
-    borderRadius: 24,
-    backgroundColor: colors.cardCream,
-    // Android draws elevation over the language list, so the card is lifted by
-    // iOS shadow only and a hairline border on both.
+  logoOutline: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: "rgba(255,255,255,0.22)",
+  },
+  // No outline: a soft shadow lifts the card (iOS shadow props, a small
+  // Android elevation). No zIndex either: the card is drawn over the green
+  // because it comes after it and overlaps it with a negative margin.
+  card: {
+    backgroundColor: colors.cardCream,
+    elevation: 3,
     shadowColor: colors.ink,
     shadowOpacity: 0.08,
     shadowRadius: 18,
@@ -300,29 +394,24 @@ const styles = StyleSheet.create({
   },
   spacer: { flex: 1, minHeight: 24 },
   legal: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 28,
     fontSize: 11,
     lineHeight: 18,
     textAlign: "center",
     color: colors.mutedInk,
   },
-  legalLink: { fontWeight: "700", color: colors.ink },
-  headingWrap: { gap: 2 },
+  legalLink: { fontWeight: "500", color: colors.ink },
   heading: {
     fontFamily: fonts.displayBold,
-    fontSize: 22,
-    lineHeight: 28,
-    letterSpacing: -0.4,
     color: colors.ink,
   },
   headingAccent: { fontFamily: fonts.displayBold, color: colors.accentWord },
-  hint: { fontSize: 13, lineHeight: 20, color: colors.mutedInk },
+  hint: { color: colors.mutedInk },
   switchLink: {
-    minHeight: 44,
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 4,
   },
-  switchText: { fontSize: 13, lineHeight: 20, textAlign: "center", color: colors.mutedInk },
+  switchText: { textAlign: "center", color: colors.mutedInk },
   switchAction: { fontWeight: "700", color: colors.headerGreen },
 });

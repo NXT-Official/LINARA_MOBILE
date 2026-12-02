@@ -189,9 +189,7 @@ export function PayoutAccountCard({ defaultName }: { defaultName: string }) {
         disabled={!canSave}
         loading={save.isPending}
       />
-      <Pressable onPress={() => setEditing(false)} accessibilityRole="button">
-        <Text style={[styles.link, styles.cancel]}>{t("pay.huwagNa")}</Text>
-      </Pressable>
+      <PrimaryButton label={t("pay.huwagNa")} variant="quiet" onPress={() => setEditing(false)} />
     </View>
   );
 }
@@ -271,9 +269,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: fonts.bodyBold,
     color: colors.pineTeal,
-  },
-  cancel: {
-    textAlign: "center",
   },
   error: {
     fontSize: 13,

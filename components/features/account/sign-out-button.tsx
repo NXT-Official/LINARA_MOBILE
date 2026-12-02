@@ -38,23 +38,24 @@ export function SignOutButton({ onConfirmShown }: { onConfirmShown?: () => void 
   return (
     <View style={styles.wrap}>
       {confirming ? (
-        <>
+        <View style={styles.confirmCard}>
           <Text style={styles.prompt}>{t("signOut.confirm")}</Text>
           <View style={styles.row} onLayout={onConfirmShown}>
             <PrimaryButton
               label={t("signOut.cancel")}
-              variant="secondary"
+              variant="quiet"
               style={styles.half}
               onPress={() => setConfirming(false)}
             />
             <PrimaryButton
               label={t("signOut.button")}
+              variant="danger"
               style={styles.half}
               loading={loading}
               onPress={signOut}
             />
           </View>
-        </>
+        </View>
       ) : (
         <PrimaryButton
           label={t("signOut.button")}
@@ -68,9 +69,20 @@ export function SignOutButton({ onConfirmShown }: { onConfirmShown?: () => void 
 }
 
 const styles = StyleSheet.create({
+  // Clear space above the tab bar, so it is not a stray tap away from it.
   wrap: {
-    marginTop: 8,
+    marginTop: 24,
+    marginBottom: 24,
     gap: 10,
+  },
+  // The question and its buttons share one container.
+  confirmCard: {
+    gap: 12,
+    padding: 16,
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.cardCream,
   },
   prompt: {
     fontSize: 13,

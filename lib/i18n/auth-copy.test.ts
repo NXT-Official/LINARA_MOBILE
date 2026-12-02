@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { LOCALES, localeChipCode } from "./locales";
 import { RESOURCES } from "./resources";
+import { noBreak } from "../typography";
 
 /** "area.key" -> text, for every leaf of a nested catalog. */
 function flatten(node: unknown, prefix = ""): Record<string, string> {
@@ -161,6 +162,46 @@ describe("sign-in screens: copy rules", () => {
       for (const key of ["signIn.forgot", "signIn.newHere", "signIn.create", "signIn.link"])
         expect([code, key, MESSAGES[code][key].length <= 30]).toEqual([code, key, true]);
     }
+  });
+});
+
+describe("email placeholder and legal links", () => {
+  // The placeholder is an example, marked as one ("e.g.", "hal." in Tagalog).
+  // The QA flows find the email field by this text, so it must stay an example
+  // address with its marker, never a bare address that reads as prefilled.
+  it.each(ALL)("%s: the email placeholder is a marked example address", (code) => {
+    const text = MESSAGES[code]["common.emailPlaceholder"];
+    // "<marker> <address>"; Japanese writes the marker with a full-width colon and no space.
+    const m = /^(.*?)[\s：:]*([^\s：:]+@\S+)$/u.exec(text);
+    expect([code, m !== null]).toEqual([code, true]);
+    expect([code, (m?.[1] ?? "").trim().length > 0]).toEqual([code, true]);
+  });
+
+  it.each(ALL)("%s: each legal link phrase renders with no breaking space", (code) => {
+    for (const key of ["frame.legalTerms", "frame.legalPrivacy"]) {
+      const shown = noBreak(MESSAGES[code][key]);
+      expect([code, key, /[ \t]/.test(shown)]).toEqual([code, key, false]);
+      expect(shown.length).toBe(MESSAGES[code][key].length);
+    }
+  });
+
+  it("the legal sentence still has room to wrap between the two links", () => {
+    for (const code of ["en", "tl", "es"] as const)
+      expect(
+        MESSAGES[code]["frame.legal"]
+          .split(/\{\w+\}/)
+          .join("")
+          .includes(" "),
+      ).toBe(true);
+  });
+
+  it("the legal line shows on sign in, create account and the member-code step, not forgot password", () => {
+    const read = (f: string) =>
+      readFileSync(new URL(`../../app/(auth)/${f}`, import.meta.url), "utf8") as string;
+    expect(read("welcome.tsx")).toContain("<AuthFrame legal>");
+    expect(read("sign-in.tsx")).toContain("<AuthFrame legal>");
+    expect(read("create-account.tsx")).toContain("<AuthFrame legal>");
+    expect(read("forgot-password.tsx")).not.toContain("<AuthFrame legal>");
   });
 });
 

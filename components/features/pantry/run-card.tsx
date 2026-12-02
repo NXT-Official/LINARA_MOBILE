@@ -199,8 +199,8 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 13,
-    fontWeight: "700",
-    color: colors.mutedInk,
+    fontWeight: "500",
+    color: colors.ink,
   },
   changeRow: {
     flexDirection: "row",
