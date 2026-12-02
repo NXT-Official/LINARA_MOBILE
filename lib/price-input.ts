@@ -38,6 +38,17 @@ export function sanitizePriceInput(text: string): string {
   return toAsciiNumber(text).replace(/[^0-9.,-]/g, "");
 }
 
+/**
+ * A stored price as the field shows it: two decimals and thousands commas
+ * ("1,500.50", "1,500.00"), the same text `readPrice` accepts back unchanged,
+ * so focusing and leaving the field without typing never changes the value.
+ */
+export function formatPriceInput(value: number): string {
+  const [whole, cents] = Math.abs(value).toFixed(2).split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+$)/g, ",");
+  return `${value < 0 ? "-" : ""}${grouped}.${cents}`;
+}
+
 /** Digits with commas only as thousands groups ("1,500", "12,345.5"), or none. */
 const GROUPED = /^(\d{1,3}(,\d{3})+|\d*)(\.\d*)?$/;
 

@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 import { BackHandler } from "react-native";
 import { useIsFocused } from "expo-router";
 
+import { backPressAction } from "@/lib/back-press";
+
 /**
  * Android Back closes an inline form, sheet or confirm that is open on the
  * screen she is looking at, before it does anything else (without this the
@@ -16,17 +18,23 @@ import { useIsFocused } from "expo-router";
  * The navigator's own handler (registered at start-up) is reached only when
  * nothing is open.
  *
- * Pass `open` as "the form is rendered AND no save is in flight": while a save
- * is out, Back must not close the form, or its result (a refusal, a sent
- * confirmation) lands where she cannot see it.
+ * Pass `open` as "the form is rendered" and `busy` as "a save is in flight".
+ * While busy, Back is still consumed but does nothing: the form must not close
+ * (its result, a refusal or a sent confirmation, would land where she cannot
+ * see it) and the press must not fall through to the navigator either, which
+ * would jump to Today mid-save. Do not fold `!busy` into `open`: that removes
+ * the listener and lets the press through.
  *
- * `close` is read through a ref, so passing a fresh arrow function each render
- * does not re-register the listener.
+ * `close` and `busy` are read through refs, so passing a fresh arrow function
+ * or a changing `busy` does not re-register the listener (which would change
+ * the newest-first order).
  */
-export function useBackToClose(open: boolean, close: () => void): void {
+export function useBackToClose(open: boolean, close: () => void, busy = false): void {
   const closeRef = useRef(close);
+  const busyRef = useRef(busy);
   useEffect(() => {
     closeRef.current = close;
+    busyRef.current = busy;
   });
   const focused = useIsFocused();
   const active = open && focused;
@@ -34,7 +42,7 @@ export function useBackToClose(open: boolean, close: () => void): void {
   useEffect(() => {
     if (!active) return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      closeRef.current();
+      if (backPressAction(busyRef.current) === "close") closeRef.current();
       return true;
     });
     return () => sub.remove();

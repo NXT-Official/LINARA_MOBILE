@@ -76,7 +76,7 @@
     "hindiNakalagay": "未记录",
     "dalawangBesesKadaBuwan": "每月两次",
     "isangBesesKadaBuwan": "每月一次",
-    "payslip": "{paidCount} 张工资单 · {v2}",
+    "payslip": "{paidCount} 张工资单 ·\u00a0{v2}",
     "leaveNaNakuha2": "已休的假（{year}）",
     "flagWage": "工资",
     "flagShift": "上班时间",

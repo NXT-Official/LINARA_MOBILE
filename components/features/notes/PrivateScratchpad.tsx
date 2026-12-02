@@ -174,8 +174,9 @@ export function PrivateScratchpad({
   // The edit form is rendered only while the scratchpad is open and the note is
   // still listed; not while its save is in flight.
   useBackToClose(
-    open && editFormIsShown(editingId, activeNotes) && !saveEditMutation.isPending,
+    open && editFormIsShown(editingId, activeNotes),
     () => setEditingId(null),
+    saveEditMutation.isPending,
   );
 
   return (

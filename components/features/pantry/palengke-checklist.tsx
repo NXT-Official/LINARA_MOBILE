@@ -3,7 +3,13 @@ import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 import { colors } from "@/lib/theme";
-import { MAX_PRICE_TEXT, priceErrorKey, readPrice, sanitizePriceInput } from "@/lib/price-input";
+import {
+  MAX_PRICE_TEXT,
+  formatPriceInput,
+  priceErrorKey,
+  readPrice,
+  sanitizePriceInput,
+} from "@/lib/price-input";
 import type { GroceryItemRow } from "@/services/api/grocery";
 
 import { ItemForm, type ItemFormValues } from "./item-form";
@@ -27,7 +33,7 @@ function CostField({
   onCost: (cost: number | null) => void;
 }) {
   const t = useT();
-  const saved = item.actualCost != null ? String(item.actualCost) : "";
+  const saved = item.actualCost != null ? formatPriceInput(item.actualCost) : "";
   const [draft, setDraft] = useState(saved);
   const [error, setError] = useState<string | null>(null);
 
@@ -113,8 +119,10 @@ export function PalengkeChecklist({
   const t = useT();
   const [editingId, setEditingId] = useState<string | null>(null);
   // Only while the form is rendered: a filtered-out item leaves no form for Back to close.
-  useBackToClose(editFormIsShown(editingId, items) && savingId !== editingId, () =>
-    setEditingId(null),
+  useBackToClose(
+    editFormIsShown(editingId, items),
+    () => setEditingId(null),
+    savingId === editingId,
   );
 
   if (items.length === 0) {

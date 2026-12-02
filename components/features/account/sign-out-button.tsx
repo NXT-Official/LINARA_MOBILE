@@ -22,7 +22,7 @@ export function SignOutButton({ onConfirmShown }: { onConfirmShown?: () => void 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Back dismisses the "sure ka ba?" question instead of leaving the tab with it open.
-  useBackToClose(confirming && !loading, () => setConfirming(false));
+  useBackToClose(confirming, () => setConfirming(false), loading);
 
   const signOut = async () => {
     setLoading(true);

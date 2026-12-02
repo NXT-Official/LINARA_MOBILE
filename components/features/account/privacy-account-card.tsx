@@ -58,7 +58,7 @@ export function PrivacyAccountCard({
   });
   const keep = useMutation({ mutationFn: cancelAccountDeletion, onSuccess: refresh });
   // Not while the request is going out: its refusal would land on a form she closed.
-  useBackToClose(asking && !ask.isPending, () => setAsking(false));
+  useBackToClose(asking, () => setAsking(false), ask.isPending);
 
   const pending = requestQuery.data ?? null;
 

@@ -33,7 +33,7 @@ export function RequestDisclosure({
   const t = useT();
   // Back folds an open form, like its own "Huwag na lang", instead of
   // leaving the app with her typing still on screen.
-  useBackToClose(open && !busy, () => onOpenChange(false));
+  useBackToClose(open, () => onOpenChange(false), busy);
 
   if (!open) {
     return (

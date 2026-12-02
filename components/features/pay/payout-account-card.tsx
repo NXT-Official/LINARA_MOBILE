@@ -70,7 +70,7 @@ export function PayoutAccountCard({ defaultName }: { defaultName: string }) {
   });
 
   // Not while the save is out: its result (a refusal) would land on a form she closed.
-  useBackToClose(editing && !save.isPending, () => setEditing(false));
+  useBackToClose(editing, () => setEditing(false), save.isPending);
 
   const pickQr = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({

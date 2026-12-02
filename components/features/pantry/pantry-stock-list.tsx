@@ -49,8 +49,10 @@ export function PantryStockList({
   const t = useT();
   const [editingId, setEditingId] = useState<string | null>(null);
   // Only while the form is rendered: a filtered-out item leaves no form for Back to close.
-  useBackToClose(editFormIsShown(editingId, items) && savingId !== editingId, () =>
-    setEditingId(null),
+  useBackToClose(
+    editFormIsShown(editingId, items),
+    () => setEditingId(null),
+    savingId === editingId,
   );
 
   if (items.length === 0) {

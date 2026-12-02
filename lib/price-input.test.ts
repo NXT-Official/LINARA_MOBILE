@@ -4,6 +4,7 @@ import { parseAmount } from "./money";
 import {
   MAX_PRICE,
   MAX_PRICE_TEXT,
+  formatPriceInput,
   priceErrorKey,
   readPrice,
   sanitizePriceInput,
@@ -113,5 +114,23 @@ describe("priceErrorKey", () => {
     );
     expect(keys.size).toBe(4);
     expect(MAX_PRICE_TEXT).toBe(MAX_PRICE.toLocaleString("en-US", { minimumFractionDigits: 2 }));
+  });
+});
+
+describe("formatPriceInput", () => {
+  it("shows two decimals and thousands commas", () => {
+    expect(formatPriceInput(1500.5)).toBe("1,500.50");
+    expect(formatPriceInput(1500)).toBe("1,500.00");
+    expect(formatPriceInput(0)).toBe("0.00");
+    expect(formatPriceInput(0.5)).toBe("0.50");
+    expect(formatPriceInput(999)).toBe("999.00");
+    expect(formatPriceInput(1234567.89)).toBe("1,234,567.89");
+    expect(formatPriceInput(MAX_PRICE)).toBe(`${MAX_PRICE_TEXT}`);
+  });
+
+  it("reads back unchanged, so focus and blur never changes the saved value", () => {
+    for (const v of [0, 0.01, 5, 12.3, 999.99, 1000, 1500.5, 99999.1, 1234567.89, MAX_PRICE]) {
+      expect(readPrice(formatPriceInput(v))).toEqual({ kind: "ok", value: v });
+    }
   });
 });

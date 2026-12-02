@@ -136,12 +136,16 @@ export default function PantryScreen() {
   const inCharge = roleQuery.data === "lead";
   // Back closes whichever inline form is rendered, before leaving the tab, and
   // not while that form's save is in flight (its result would land unseen).
-  useBackToClose(inCharge && creatingRun && runs.busy !== "new-run", () => setCreatingRun(false));
-  useBackToClose(inCharge && addingGrocery && edits.savingId !== "new-grocery", () =>
-    setAddingGrocery(false),
+  useBackToClose(inCharge && creatingRun, () => setCreatingRun(false), runs.busy === "new-run");
+  useBackToClose(
+    inCharge && addingGrocery,
+    () => setAddingGrocery(false),
+    edits.savingId === "new-grocery",
   );
-  useBackToClose(inCharge && addingPantry && edits.savingId !== "new-pantry", () =>
-    setAddingPantry(false),
+  useBackToClose(
+    inCharge && addingPantry,
+    () => setAddingPantry(false),
+    edits.savingId === "new-pantry",
   );
 
   const pantryQuery = useQuery({

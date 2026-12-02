@@ -76,7 +76,7 @@
     "hindiNakalagay": "Hindi nakalagay",
     "dalawangBesesKadaBuwan": "Dalawang beses kada buwan",
     "isangBesesKadaBuwan": "Isang beses kada buwan",
-    "payslip": "{paidCount} payslip · {v2}",
+    "payslip": "{paidCount} payslip ·\u00a0{v2}",
     "leaveNaNakuha2": "Leave na nakuha ({year})",
     "flagWage": "Sahod",
     "flagShift": "Oras ng shift",

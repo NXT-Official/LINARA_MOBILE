@@ -315,7 +315,7 @@ function CurrentRecord({ employment }: { employment: Employment }) {
   };
   // Not while Send is out: closing then would hide its result, and a reopened
   // form would sit on a locked Send.
-  useBackToClose(flagging && !flagMutation.isPending, () => setFlagging(false));
+  useBackToClose(flagging, () => setFlagging(false), flagMutation.isPending);
 
   const terms = termsQuery.data;
   const loading = termsQuery.isLoading || payslipsQuery.isLoading || doneQuery.isLoading;
@@ -589,7 +589,7 @@ function NoticeCard({
     mutationFn: () => withdrawNotice(helperId),
     onSuccess: refresh,
   });
-  useBackToClose(open && !noticeLastDay && !give.isPending, () => setOpen(false));
+  useBackToClose(open && !noticeLastDay, () => setOpen(false), give.isPending);
 
   if (noticeLastDay) {
     return (

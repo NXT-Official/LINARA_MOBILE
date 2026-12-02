@@ -56,9 +56,7 @@ export function PaymentConfirmations() {
 
   const awaiting = awaitingQuery.data ?? [];
   // The form is rendered only for a payment still awaiting her; not while her answer is saving.
-  useBackToClose(editFormIsShown(disputing, awaiting) && !answer.isPending, () =>
-    setDisputing(null),
-  );
+  useBackToClose(editFormIsShown(disputing, awaiting), () => setDisputing(null), answer.isPending);
   if (awaiting.length === 0) return null;
 
   const label = (p: Payslip) =>
