@@ -137,3 +137,32 @@ describe("pay and HR hold (QA 2026-12-02 F-01)", () => {
     expect(translate("tl", "requestError.payHrHold")).toMatch(/naka-hold/);
   });
 });
+
+describe("a vale amount the database refuses", () => {
+  const SAID = translate("en", "pay.valeTooLarge", { max: "₱100,000" });
+
+  it("explains the limit in the helper's words, not the generic not-sent", () => {
+    expect(SAID).toBe("The most you can request is ₱100,000.");
+    for (const raw of [
+      'new row for relation "vales" violates check constraint "vales_amount_range"',
+      'ERROR: new row for relation "vales" violates check constraint "vales_amount_range" (23514)',
+    ]) {
+      const shown = requestErrorMessage(raw, false);
+      expect([raw, shown]).toEqual([raw, tr("pay.valeTooLarge", { max: "₱100,000" })]);
+      expect(shown).not.toBe(tr("requestError.notSent"));
+    }
+  });
+
+  it("offline still wins, and unrelated refusals stay generic", () => {
+    expect(requestErrorMessage('violates check constraint "vales_amount_range"', true)).toBe(
+      offlineSendText(),
+    );
+    for (const raw of [
+      "duplicate key value violates unique constraint",
+      "23514",
+      'new row for relation "vales" violates check constraint "vales_status_check"',
+    ]) {
+      expect([raw, requestErrorMessage(raw, false)]).toEqual([raw, tr("requestError.notSent")]);
+    }
+  });
+});

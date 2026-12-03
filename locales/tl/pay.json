@@ -113,7 +113,8 @@
     "11DigitsNagsisimulaSa09": "11 digits, nagsisimula sa 09.",
     "kanselahinAngRequestParaSa": "Kanselahin ang request para sa {restDate}",
     "ipakitaAngPa": "Ipakita ang {hidden} pa",
-    "ilagayAngHalagaHal1": "Ilagay ang halaga, hal. 1,500."
+    "ilagayAngHalagaHal1": "Ilagay ang halaga, hal. 1,500.",
+    "valeTooLarge": "Hanggang {max} lang ang pwede mong hilingin."
   },
   "leaveReason": {
     "vacation": "Bakasyon",

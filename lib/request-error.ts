@@ -1,4 +1,6 @@
+import { formatPeso } from "./format";
 import { tr, type MessageKey } from "./i18n/instance";
+import { VALE_MAX } from "./vale-amount";
 
 /**
  * What a helper reads when a request she sent (vale, leave) didn't go
@@ -30,6 +32,13 @@ const STATEMENT_TIMEOUT = /statement timeout/i;
 /** No answer at all: the phone could not reach the server, or it never replied. */
 const isNetworkFailure = (text: string): boolean =>
   !STATEMENT_TIMEOUT.test(text) && NETWORK.test(text);
+
+/**
+ * The database refusing a vale amount outside 0 to 100,000 (constraint
+ * `vales_amount_range`, ../LINARA/supabase/fix-vale-integrity.sql). A vale is
+ * only refused for being too large here: the form already blocks 0 and below.
+ */
+const VALE_AMOUNT_REFUSED = /vales_amount_range/i;
 
 /** Known server refusals, in the helper's words. First match wins. */
 const KNOWN: { match: RegExp; text: MessageKey }[] = [
@@ -98,5 +107,6 @@ export function requestErrorMessage(raw: string | null | undefined, offline: boo
   const text = (raw ?? "").trim();
   if (text === "") return tr(NOT_SENT);
   if (isNetworkFailure(text)) return tr(OFFLINE_SEND);
+  if (VALE_AMOUNT_REFUSED.test(text)) return tr("pay.valeTooLarge", { max: formatPeso(VALE_MAX) });
   return tr(KNOWN.find((k) => k.match.test(text))?.text ?? NOT_SENT);
 }

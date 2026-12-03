@@ -11,6 +11,7 @@ import { TextField } from "@/components/ui/text-field";
 import { Text } from "@/components/ui/text";
 import { EditTaskForm, type TaskEdit } from "@/components/features/today/edit-task-form";
 import { TaskSheetView } from "@/components/features/today/task-sheet";
+import { TaskPhotos } from "@/components/features/today/task-photos";
 import { useT } from "@/lib/i18n/locale-context";
 import type { MessageKey } from "@/lib/i18n/instance";
 
@@ -285,6 +286,15 @@ export function TodayTaskSheet({
           ) : null}
         </>
       )}
+
+      {shown.householdId ? (
+        <TaskPhotos
+          ticketId={shown.id}
+          householdId={shown.householdId}
+          myUserId={myUserId}
+          canAdd
+        />
+      ) : null}
 
       {updates}
     </View>

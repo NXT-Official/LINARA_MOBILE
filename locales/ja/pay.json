@@ -113,7 +113,8 @@
     "11DigitsNagsisimulaSa09": "11桁、09 で始まります。",
     "kanselahinAngRequestParaSa": "{restDate} の申請を取り消す",
     "ipakitaAngPa": "あと {hidden} 件を表示",
-    "ilagayAngHalagaHal1": "金額を入れてください。例：1,500。"
+    "ilagayAngHalagaHal1": "金額を入れてください。例：1,500。",
+    "valeTooLarge": "申請できるのは最大 {max} までです。"
   },
   "leaveReason": {
     "vacation": "休暇",

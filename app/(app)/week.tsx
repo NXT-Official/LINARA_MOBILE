@@ -8,6 +8,7 @@ import { colors, radii, space, type } from "@/lib/theme";
 import { shiftHoursLabel, shortShiftTime } from "@/lib/shift-chips";
 import { taskSheetLabel } from "@/lib/task-label";
 import { TaskSheetView } from "@/components/features/today/task-sheet";
+import { TaskPhotos } from "@/components/features/today/task-photos";
 import { toIsoDate } from "@/lib/datetime-fields";
 import {
   monthNames,
@@ -312,6 +313,16 @@ function WeekContent() {
         timeLabel={openTask ? taskSheetLabel(openTask.scheduledStart) : ""}
         title={openTask?.title ?? ""}
         steps={[]}
+        footer={
+          openTask && profile ? (
+            <TaskPhotos
+              ticketId={openTask.id}
+              householdId=""
+              myUserId={profile.userId}
+              canAdd={false}
+            />
+          ) : undefined
+        }
         testID="week-task-sheet"
       />
     </ScrollView>

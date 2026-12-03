@@ -113,7 +113,8 @@
     "11DigitsNagsisimulaSa09": "11 位数字，以 09 开头。",
     "kanselahinAngRequestParaSa": "取消 {restDate} 的申请",
     "ipakitaAngPa": "再显示 {hidden} 个",
-    "ilagayAngHalagaHal1": "请输入金额，例如 1,500。"
+    "ilagayAngHalagaHal1": "请输入金额，例如 1,500。",
+    "valeTooLarge": "你最多可以申请 {max}。"
   },
   "leaveReason": {
     "vacation": "度假",

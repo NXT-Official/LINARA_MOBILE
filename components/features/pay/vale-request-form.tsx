@@ -4,6 +4,7 @@ import { StyleSheet, View } from "react-native";
 import { colors, fonts } from "@/lib/theme";
 import { formatPeso } from "@/lib/format";
 import { parseAmount } from "@/lib/money";
+import { VALE_MAX, validateValeAmount } from "@/lib/vale-amount";
 import { TextField } from "@/components/ui/text-field";
 import { PrimaryButton } from "@/components/ui/primary-button";
 import type { ValeRequest } from "@/services/api/vales";
@@ -43,9 +44,14 @@ export function ValeRequestForm({
   const [sendError, setSendError] = useState<string | null>(null);
 
   const parsedAmount = parseAmount(amount);
+  const amountCheck = validateValeAmount(amount);
   const amountError =
-    amount.trim() !== "" && parsedAmount === null ? t("pay.ilagayAngHalagaHal1") : null;
-  const canSubmit = parsedAmount !== null && parsedAmount > 0 && reason.trim().length > 0;
+    amountCheck === "not_a_number"
+      ? t("pay.ilagayAngHalagaHal1")
+      : amountCheck === "too_large"
+        ? t("pay.valeTooLarge", { max: formatPeso(VALE_MAX) })
+        : null;
+  const canSubmit = amountCheck === "ok" && reason.trim().length > 0;
 
   const handleSubmit = async () => {
     if (!canSubmit || parsedAmount === null || submitting) return;

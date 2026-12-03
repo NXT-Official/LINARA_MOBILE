@@ -119,7 +119,8 @@
     "11DigitsNagsisimulaSa09": "11 digits, starting with 09.",
     "kanselahinAngRequestParaSa": "Cancel the request for {restDate}",
     "ipakitaAngPa": "Show {hidden} more",
-    "ilagayAngHalagaHal1": "Enter the amount, e.g. 1,500."
+    "ilagayAngHalagaHal1": "Enter the amount, e.g. 1,500.",
+    "valeTooLarge": "The most you can request is {max}."
   },
   "leaveReason": {
     "vacation": "Vacation",
