@@ -1,15 +1,14 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
-import { colors, fonts } from "@/lib/theme";
+import { colors, radii, type } from "@/lib/theme";
 import { formatHoursMinutes } from "@/lib/format";
 import { leaveDatesLabel, requestsToList } from "@/lib/leave";
 import { DateTimeField } from "@/components/ui/date-time-field";
-import { TextField } from "@/components/ui/text-field";
 import { PrimaryButton } from "@/components/ui/primary-button";
 import type { RestOffRequest, RestOffStatus } from "@/services/api/rest-off";
 
-import { RequestDisclosure } from "./request-disclosure";
+import { PayField } from "./pay-field";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/i18n/locale-context";
 import type { MessageKey } from "@/lib/i18n/instance";
@@ -22,8 +21,8 @@ const STATUS_LABEL: Record<RestOffStatus, MessageKey> = {
 };
 
 const STATUS_COLOR: Record<RestOffStatus, string> = {
-  pending: colors.terracottaInk,
-  approved: colors.pineTeal,
+  pending: colors.apricotDeep,
+  approved: colors.headerGreen,
   declined: colors.mutedInk,
   cancelled: colors.mutedInk,
 };
@@ -31,12 +30,39 @@ const STATUS_COLOR: Record<RestOffStatus, string> = {
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+/** What she has typed so far. Lives in the Time off card, so closing the sheet keeps it. */
+export function useRestOffDraft() {
+  const [restDate, setRestDate] = useState("");
+  const [startTime, setStartTime] = useState("");
+  const [endTime, setEndTime] = useState("");
+  const [note, setNote] = useState("");
+  const reset = () => {
+    setRestDate("");
+    setStartTime("");
+    setEndTime("");
+    setNote("");
+  };
+  return {
+    restDate,
+    setRestDate,
+    startTime,
+    setStartTime,
+    endTime,
+    setEndTime,
+    note,
+    setNote,
+    reset,
+  };
+}
+export type RestOffDraft = ReturnType<typeof useRestOffDraft>;
+
 /**
- * Rest-off request form -- how accrued rest owed actually gets taken.
- * After-hours work is balanced by time off in lieu, not paid as overtime
- * (decision 2026-08-16), so this is the redemption half of the Rest Owed
- * counter above it: pick a date and a range, the manager approves, and the
- * minutes come off the balance.
+ * Rest-off request form -- how accrued rest owed actually gets taken. It is
+ * the body of the Day off sheet on the Time off card. After-hours work is
+ * balanced by time off in lieu, not paid as overtime (decision 2026-08-16),
+ * so this is the redemption half of the Rest Owed counter: pick a date and a
+ * range, the manager approves, and the minutes come off the balance. Her
+ * recent requests are listed first, a waiting one with its cancel button.
  *
  * Validation here is advisory only -- `request_rest_off` re-checks the balance
  * server-side and is the real authority, since minutes can be spent by an
@@ -53,6 +79,8 @@ export function RestOffRequestForm({
    *  form still works while it loads -- absent, the past-date hint is simply
    *  not shown and the server remains the authority either way. */
   householdToday,
+  draft,
+  onClose,
 }: {
   balanceMinutes: number;
   requests: RestOffRequest[];
@@ -61,13 +89,12 @@ export function RestOffRequestForm({
   onCancel?: (requestId: string) => void;
   cancellingId?: string | null;
   householdToday?: string;
+  draft: RestOffDraft;
+  /** Close the sheet (after a send, or "Never mind"). */
+  onClose: () => void;
 }) {
   const t = useT();
-  const [restDate, setRestDate] = useState("");
-  const [startTime, setStartTime] = useState("");
-  const [endTime, setEndTime] = useState("");
-  const [note, setNote] = useState("");
-  const [open, setOpen] = useState(false);
+  const { restDate, startTime, endTime, note } = draft;
 
   const validShape =
     DATE_RE.test(restDate.trim()) && TIME_RE.test(startTime.trim()) && TIME_RE.test(endTime.trim());
@@ -104,20 +131,14 @@ export function RestOffRequestForm({
   const handleSubmit = () => {
     if (!canSubmit) return;
     onSubmit(restDate.trim(), startTime.trim(), endTime.trim(), note.trim() || undefined);
-    setRestDate("");
-    setStartTime("");
-    setEndTime("");
-    setNote("");
-    setOpen(false);
+    draft.reset();
+    onClose();
   };
 
   const recent = requestsToList(requests);
 
   return (
-    <View style={styles.card}>
-      <Text style={styles.cardTitle} accessibilityRole="header">
-        {t("pay.mgaDayOff")}
-      </Text>
+    <View style={styles.body}>
       <Text style={styles.hint}>
         {t("pay.restOffAvailable", {
           time: formatHoursMinutes(uncommitted),
@@ -167,142 +188,112 @@ export function RestOffRequestForm({
           ))}
         </View>
       )}
-      <RequestDisclosure
-        open={open}
-        onOpenChange={setOpen}
-        openLabel={t("pay.humilingNgDayOff")}
-        disabled={uncommitted <= 0}
-        busy={submitting}
-      >
-        {isPastDate ? (
-          <Text style={styles.warning}>
-            {t("pay.datePassed", {
-              today: householdToday ? t("pay.datePassedToday", { date: householdToday }) : "",
-            })}
-          </Text>
-        ) : null}
 
-        {/* Native pickers rather than typed text (E3b). The values are still
-            YYYY-MM-DD / HH:MM strings, so everything downstream is unchanged --
-            see lib/datetime-fields.ts, which converts without ever passing
-            through UTC. */}
-        <DateTimeField
-          label={t("pay.petsa")}
-          mode="date"
-          value={restDate}
-          onChange={setRestDate}
-          placeholder={t("pay.pumiliNgPetsa")}
-          // The server refuses a past date against household_today() anyway; this
-          // stops the picker offering one in the first place. Falls back to
-          // unrestricted while the household date is still loading rather than
-          // guessing from the device clock.
-          minimumIsoDate={householdToday}
-        />
-        <DateTimeField
-          label={t("pay.simula")}
-          mode="time"
-          value={startTime}
-          onChange={setStartTime}
-          placeholder={t("pay.anongOrasMagsisimula")}
-        />
-        <DateTimeField
-          label={t("pay.katapusan")}
-          mode="time"
-          value={endTime}
-          onChange={setEndTime}
-          placeholder={t("pay.anongOrasMatatapos")}
-        />
-        <TextField
-          label={t("pay.dahilanKungMeron")}
-          value={note}
-          onChangeText={setNote}
-          placeholder={t("pay.doktor")}
-        />
+      {uncommitted > 0 ? (
+        <>
+          {isPastDate ? (
+            <Text style={styles.warning}>
+              {t("pay.datePassed", {
+                today: householdToday ? t("pay.datePassedToday", { date: householdToday }) : "",
+              })}
+            </Text>
+          ) : null}
 
-        {validShape && minutesAsked > 0 && (
-          <Text style={styles.preview}>
-            {formatHoursMinutes(minutesAsked)}
-            {minutesAsked > uncommitted ? t("pay.sobraSaNatitiraMongOras") : ""}
-          </Text>
-        )}
+          {/* Native pickers rather than typed text (E3b). The values are still
+              YYYY-MM-DD / HH:MM strings, so everything downstream is unchanged --
+              see lib/datetime-fields.ts, which converts without ever passing
+              through UTC. */}
+          <DateTimeField
+            label={t("pay.petsa")}
+            mode="date"
+            value={restDate}
+            onChange={draft.setRestDate}
+            placeholder={t("pay.pumiliNgPetsa")}
+            // The server refuses a past date against household_today() anyway; this
+            // stops the picker offering one in the first place. Falls back to
+            // unrestricted while the household date is still loading rather than
+            // guessing from the device clock.
+            minimumIsoDate={householdToday}
+          />
+          <DateTimeField
+            label={t("pay.simula")}
+            mode="time"
+            value={startTime}
+            onChange={draft.setStartTime}
+            placeholder={t("pay.anongOrasMagsisimula")}
+          />
+          <DateTimeField
+            label={t("pay.katapusan")}
+            mode="time"
+            value={endTime}
+            onChange={draft.setEndTime}
+            placeholder={t("pay.anongOrasMatatapos")}
+          />
+          <PayField
+            label={t("pay.dahilanKungMeron")}
+            value={note}
+            onChangeText={draft.setNote}
+            placeholder={t("pay.doktor")}
+          />
 
+          {validShape && minutesAsked > 0 && (
+            <Text style={styles.preview}>
+              {formatHoursMinutes(minutesAsked)}
+              {minutesAsked > uncommitted ? t("pay.sobraSaNatitiraMongOras") : ""}
+            </Text>
+          )}
+        </>
+      ) : (
+        <Text style={styles.hint}>{t("leaveBlock.noRestOwed")}</Text>
+      )}
+
+      <View style={styles.buttons}>
         <PrimaryButton
-          label={submitting ? t("pay.sinesend") : t("pay.ipadalaSaManager")}
-          onPress={handleSubmit}
-          disabled={!canSubmit}
+          label={t("pay.huwagNaLang")}
+          variant="secondary"
+          size="compact"
+          testID="timeoff-dayoff-cancel"
+          disabled={submitting}
+          onPress={onClose}
         />
-      </RequestDisclosure>
+        {uncommitted > 0 ? (
+          <PrimaryButton
+            label={submitting ? t("pay.sinesend") : t("pay.ipadalaSaManager")}
+            size="compact"
+            testID="timeoff-dayoff-submit"
+            onPress={handleSubmit}
+            disabled={!canSubmit}
+          />
+        ) : null}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: 20,
-    padding: 16,
-    backgroundColor: colors.cardCream,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: 10,
-  },
-  // The card's own title, like the rest of the app's cards (was a small
-  // coloured label above nothing: an eyebrow, audit 2026-10-29).
-  cardTitle: {
-    fontFamily: fonts.display,
-    fontSize: 17,
-    color: colors.ink,
-  },
-  hint: {
-    fontSize: 13,
-    color: colors.mutedInk,
-  },
-  preview: {
-    fontSize: 13,
-    fontFamily: fonts.bodyBold,
-    color: colors.ink,
-  },
+  body: { gap: 10 },
+  hint: { ...type.small, color: colors.mutedInk },
+  preview: { ...type.item, color: colors.ink },
   list: {
     gap: 8,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: colors.neutralTint,
     paddingTop: 10,
   },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  rowLeft: {
-    flexShrink: 1,
-  },
-  rowTitle: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 13,
-    color: colors.ink,
-  },
-  rowMeta: {
-    fontSize: 13,
-    color: colors.mutedInk,
-  },
-  status: {
-    fontSize: 13,
-    fontFamily: fonts.bodyBold,
-  },
-  warning: {
-    fontSize: 13,
-    fontFamily: fonts.bodyBold,
-    color: colors.terracottaInk,
-  },
+  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  rowLeft: { flexShrink: 1 },
+  rowTitle: { ...type.item, color: colors.ink },
+  rowMeta: { ...type.small, color: colors.mutedInk },
+  status: { ...type.item },
+  warning: { ...type.item, color: colors.apricotDeep },
   cancelButton: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
+    minHeight: 32,
+    justifyContent: "center",
+    paddingHorizontal: 12,
+    borderRadius: radii.chip,
     borderWidth: 1,
     borderColor: colors.mutedInk,
   },
-  cancelText: {
-    fontSize: 13,
-    fontFamily: fonts.bodyBold,
-    color: colors.mutedInk,
-  },
+  cancelText: { ...type.chip, color: colors.mutedInk },
+  buttons: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 8 },
 });

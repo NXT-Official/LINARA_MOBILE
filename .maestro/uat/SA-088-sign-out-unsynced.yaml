@@ -9,14 +9,19 @@ onFlowComplete:
 ---
 - runFlow: ../common/sign-in-staff.yaml
 - scrollUntilVisible:
-    element: "Simulan"
+    element:
+      id: "focus-start"
 - setAirplaneMode: enabled
-- tapOn: "Simulan"
-- tapOn: "Record ko"
-- scrollUntilVisible:
-    element: "Mag-sign out"
-- tapOn: "Mag-sign out"
-- tapOn: "Mag-sign out"
+- tapOn:
+    id: "focus-start"
+- tapOn:
+    id: "tab-record"
+- tapOn:
+    id: "account-open"
+- tapOn:
+    id: "sign-out-row"
+- tapOn:
+    id: "sign-out-confirm-button"
 - extendedWaitUntil:
     visible: "May .* pang hindi na-sync.*"
     timeout: 15000

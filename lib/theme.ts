@@ -52,6 +52,8 @@ export const colors = {
   roseInk: "#9A3B1E",
   softBlue: "#E3E7F2",
   ringTrack: "#C8D1C8",
+  /** Pantry tab when it is not on the household's plan (member reference, page 3). */
+  locked: "#C9CECA",
 } as const;
 
 /**
@@ -73,6 +75,72 @@ export const fonts = {
   bodyMedium: "Poppins_500Medium",
   bodySemiBold: "Poppins_600SemiBold",
   bodyBold: "Poppins_700Bold",
+} as const;
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+/** A heading: line height 1.1, letter spacing -0.02em (React Native wants px). */
+const heading = (fontSize: number) => ({
+  fontSize,
+  weight: 700 as const,
+  fontFamily: fonts.bodyBold,
+  lineHeight: round1(fontSize * 1.1),
+  letterSpacing: round1(fontSize * -0.02 * 100) / 100,
+});
+/** Running text: line height 1.55 (the drawing says 1.5 to 1.6). */
+const text = (fontSize: number, weight: 400 | 700) => ({
+  fontSize,
+  weight,
+  fontFamily: weight === 700 ? fonts.bodyBold : fonts.body,
+  lineHeight: round1(fontSize * 1.55),
+  letterSpacing: 0,
+});
+/** Short single-line labels (buttons, chips, nav): a little air, no wrapping expected. */
+const label = (fontSize: number, weight: 500 | 700, letterSpacing = 0) => ({
+  fontSize,
+  weight,
+  fontFamily: weight === 700 ? fonts.bodyBold : fonts.bodyMedium,
+  lineHeight: round1(fontSize * 1.3),
+  letterSpacing,
+});
+
+/**
+ * The member type scale (member reference, page 4; Poppins, drawn on a 390 px
+ * frame). Spread a token into a style: it names the Poppins file for its
+ * weight (`fontFamily`), which is what React Native needs; `weight` is for
+ * reading and tests only, never put it in a style next to `fontFamily`.
+ */
+export const type = {
+  greeting: heading(25),
+  screenTitle: heading(24),
+  sheetHeading: heading(17),
+  switcherName: heading(16),
+  cardTitle: label(14, 700),
+  button: label(14, 700),
+  item: text(13, 700),
+  body: text(13, 400),
+  /** Small print, muted ink. */
+  small: text(12, 400),
+  smallest: text(11, 400),
+  /** "PAY", "REST OWED": write the words in capitals (or uppercase them in the component). */
+  cardLabel: label(12, 700, 0.96),
+  chip: label(11, 700),
+  chipSmall: label(10, 700),
+  navLabel: label(11, 500),
+  navLabelActive: label(11, 700),
+} as const;
+
+export const radii = {
+  button: 12,
+  card: 17,
+  chip: 999,
+  input: 12,
+  sheetTop: 24,
+} as const;
+
+export const space = {
+  cardPadding: 12,
+  cardGap: 8,
+  screenSide: 16,
 } as const;
 
 /**

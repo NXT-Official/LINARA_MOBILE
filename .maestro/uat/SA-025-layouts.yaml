@@ -7,8 +7,10 @@ tags: [uat, helper, changes-data, needs-setup]
 ---
 - runFlow: ../common/sign-in-staff.yaml
 - scrollUntilVisible:
-    element: "Listahan"
-- tapOn: "Listahan"
+    element:
+      id: "view-list"
+- tapOn:
+    id: "view-list"
 - scrollUntilVisible:
     element: 'UAT task B \(delete me\)'
 - assertVisible: 'UAT task A \(delete me\)'
@@ -26,11 +28,14 @@ tags: [uat, helper, changes-data, needs-setup]
 - extendedWaitUntil:
     visible: "1 sa 2 tapos na.*"
     timeout: 15000
-- tapOn: "Oras"
+- tapOn:
+    id: "view-hours"
 - scrollUntilVisible:
     element: 'UAT task B \(delete me\)'
 - assertVisible: 'UAT task A \(delete me\)'
 - takeScreenshot: SA-025-oras
-- tapOn: "Isa-isa"
+- tapOn:
+    id: "view-focus"
 - scrollUntilVisible:
-    element: "Focus ngayon"
+    element:
+      id: "focus-card"

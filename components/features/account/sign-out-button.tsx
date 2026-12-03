@@ -1,22 +1,27 @@
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 
 import { useBackToClose } from "@/hooks/use-back-to-close";
 import { useT } from "@/lib/i18n/locale-context";
-import { colors } from "@/lib/theme";
+import { colors, type } from "@/lib/theme";
 import { signOutHelper } from "@/services/api/auth";
 import { PrimaryButton } from "@/components/ui/primary-button";
 import { Text } from "@/components/ui/text";
 
 /**
- * Two-tap sign-out. The first tap only asks, so a stray touch at the bottom
- * of My Pay can't log her out; signOutHelper refuses while offline actions
- * are still queued and the reason is shown inline. The question opens at the
- * bottom of the screen, so `onConfirmShown` lets the screen scroll its
- * buttons into view (QA LM-18).
+ * Two-tap log out. The first tap only asks, so a stray touch can't log her
+ * out; signOutHelper refuses while offline actions are still queued and the
+ * reason is shown inline. `variant="row"` is the account sheet's "Log out"
+ * row (icon and words, no button); the question then opens in its place.
+ * `onConfirmShown` lets a scrolling screen bring the buttons into view
+ * (QA LM-18).
  */
-export function SignOutButton({ onConfirmShown }: { onConfirmShown?: () => void } = {}) {
+export function SignOutButton({
+  onConfirmShown,
+  variant = "button",
+}: { onConfirmShown?: () => void; variant?: "button" | "row" } = {}) {
   const [confirming, setConfirming] = useState(false);
   const t = useT();
   const [loading, setLoading] = useState(false);
@@ -39,9 +44,9 @@ export function SignOutButton({ onConfirmShown }: { onConfirmShown?: () => void 
   };
 
   return (
-    <View style={styles.wrap}>
+    <View style={variant === "row" ? styles.rowWrap : styles.wrap}>
       {confirming ? (
-        <View style={styles.confirmCard}>
+        <View style={styles.confirmCard} testID="sign-out-confirm">
           <Text style={styles.prompt}>{t("signOut.confirm")}</Text>
           <View style={styles.row} onLayout={onConfirmShown}>
             <PrimaryButton
@@ -53,15 +58,28 @@ export function SignOutButton({ onConfirmShown }: { onConfirmShown?: () => void 
             <PrimaryButton
               label={t("signOut.button")}
               variant="danger"
+              testID="sign-out-confirm-button"
               style={styles.half}
               loading={loading}
               onPress={signOut}
             />
           </View>
         </View>
+      ) : variant === "row" ? (
+        <Pressable
+          testID="sign-out-row"
+          accessibilityRole="button"
+          accessibilityLabel={t("signOut.button")}
+          onPress={() => setConfirming(true)}
+          style={styles.logOutRow}
+        >
+          <Ionicons name="log-out-outline" size={20} color={colors.ink} />
+          <Text style={styles.logOutText}>{t("signOut.button")}</Text>
+        </Pressable>
       ) : (
         <PrimaryButton
           label={t("signOut.button")}
+          testID="sign-out-button"
           variant="secondary"
           onPress={() => setConfirming(true)}
         />
@@ -78,6 +96,9 @@ const styles = StyleSheet.create({
     marginBottom: 24,
     gap: 10,
   },
+  rowWrap: { gap: 10 },
+  logOutRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
+  logOutText: { ...type.body, color: colors.ink },
   // The question and its buttons share one container.
   confirmCard: {
     gap: 12,

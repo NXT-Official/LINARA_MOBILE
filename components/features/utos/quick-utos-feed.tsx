@@ -33,6 +33,6 @@ export function QuickUtosFeed({
 
 const styles = StyleSheet.create({
   container: {
-    gap: 10,
+    gap: 8,
   },
 });

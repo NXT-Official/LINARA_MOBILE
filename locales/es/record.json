@@ -11,7 +11,7 @@
     "household": "Hogar",
     "iDownloadAngRecordPdf": "Descargar el registro (PDF)",
     "hindiNagawaAngPdfSubukan": "No se pudo crear el PDF. Inténtalo de nuevo.",
-    "mgaKondisyonNaNakaFile": "Condiciones registradas",
+    "mgaKondisyonNaNakaFile": "Lo que acordaron",
     "trabaho": "Trabajo",
     "mgaBahay": "Casas",
     "team": "Equipo",
@@ -60,7 +60,7 @@
     "sige": "De acuerdo",
     "bakitKungMeron": "¿Por qué? (opcional)",
     "burahinAngAccountKo": "Borrar mi cuenta",
-    "kapagMayBagoKangEmployer": "Cuando tengas un empleador nuevo, ingresa el código de invitación que te den. Verás las condiciones antes de unirte. Hoy, Mi semana, Despensa y Mi pago se abren de nuevo cuando te unas.",
+    "kapagMayBagoKangEmployer": "¿Tienes un encargado nuevo? Ingresa el código de invitación que te dé. Verás las condiciones antes de unirte. Hoy, Mi semana, Despensa y Mi pago se abren de nuevo cuando te unas.",
     "angRecordNaItinagoNg": "El registro que guardó cada hogar. Ya no cambia.",
     "itoAngRecordNgHousehold": "Este es el registro del hogar sobre tu trabajo. Ellos ven los mismos números.",
     "paraSaLoanVisaO": "Para un préstamo, una visa o tu próximo trabajo. El PDF queda en tu teléfono, donde lo guardes, aunque dejes este hogar. Todo viene del registro del hogar en Linara.",
@@ -76,9 +76,9 @@
     "hindiNakalagay": "No registrado",
     "dalawangBesesKadaBuwan": "Dos veces al mes",
     "isangBesesKadaBuwan": "Una vez al mes",
-    "payslip_one": "{paidCount} recibo ·\u00a0{v2}",
-    "payslip_many": "{paidCount} recibos ·\u00a0{v2}",
-    "payslip_other": "{paidCount} recibos ·\u00a0{v2}",
+    "payslip_one": "{paidCount} recibo · {v2}",
+    "payslip_many": "{paidCount} recibos · {v2}",
+    "payslip_other": "{paidCount} recibos · {v2}",
     "leaveNaNakuha2": "Permisos tomados ({year})",
     "flagWage": "Pago",
     "flagShift": "Horario del turno",
@@ -90,6 +90,8 @@
     "leaveDays_one": "{count} día",
     "leaveDays_many": "{count} días",
     "leaveDays_other": "{count} días",
-    "flagNeedsReason": "Elige una opción arriba o escribe una nota antes de enviar."
+    "flagNeedsReason": "Elige una opción arriba o escribe una nota antes de enviar.",
+    "stayIn": "Interna",
+    "stayOut": "Externa"
   }
 }

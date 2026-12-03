@@ -12,7 +12,8 @@ onFlowComplete:
 - tapOn:
     id: "tab-record"
 - scrollUntilVisible:
-    element: "I-download ang record ko \\(PDF\\)"
+    element:
+      id: "record-download-pdf"
 # Give the save a moment (it's throttled to once a second).
 - waitForAnimationToEnd:
     timeout: 3000
@@ -26,6 +27,7 @@ onFlowComplete:
 - tapOn:
     id: "tab-record"
 - scrollUntilVisible:
-    element: "I-download ang record ko \\(PDF\\)"
+    element:
+      id: "record-download-pdf"
     timeout: 30000
 - takeScreenshot: record-offline

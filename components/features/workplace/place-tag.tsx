@@ -1,10 +1,11 @@
 import { StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
-import { colors } from "@/lib/theme";
+import { colors, type } from "@/lib/theme";
 import type { Workplaces } from "@/hooks/use-workplaces";
 import type { PlaceRef } from "@/services/api/workplaces";
 import { Text } from "@/components/ui/text";
+import { useT } from "@/lib/i18n/locale-context";
 
 /**
  * Where a task is: "Main House → School" for a trip, or the house's name when
@@ -21,6 +22,7 @@ export function PlaceTag({
   from?: PlaceRef | null;
   to?: PlaceRef | null;
 }) {
+  const t = useT();
   const a = places.placeName(from);
   const b = places.placeName(to);
   const text =
@@ -28,9 +30,9 @@ export function PlaceTag({
       ? a && b
         ? `${a} → ${b}`
         : a
-          ? `Mula ${a}`
+          ? t("today.placeFrom", { place: a })
           : b
-            ? `Papunta ${b}`
+            ? t("today.placeTo", { place: b })
             : null
       : places.multi
         ? places.houseName(householdId)
@@ -43,7 +45,7 @@ export function PlaceTag({
         size={13}
         color={colors.mutedInk}
       />
-      <Text style={styles.text} numberOfLines={1}>
+      <Text style={[type.small, styles.text]} numberOfLines={1}>
         {text}
       </Text>
     </View>
@@ -58,8 +60,6 @@ const styles = StyleSheet.create({
   },
   text: {
     flexShrink: 1,
-    fontSize: 13,
-    fontWeight: "600",
     color: colors.mutedInk,
   },
 });

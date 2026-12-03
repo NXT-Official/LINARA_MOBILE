@@ -11,7 +11,7 @@
     "household": "家庭",
     "iDownloadAngRecordPdf": "記録をダウンロード（PDF）",
     "hindiNagawaAngPdfSubukan": "PDF を作れませんでした。もう一度試してください。",
-    "mgaKondisyonNaNakaFile": "登録されている条件",
+    "mgaKondisyonNaNakaFile": "取り決めた内容",
     "trabaho": "仕事",
     "mgaBahay": "家",
     "team": "チーム",
@@ -60,7 +60,7 @@
     "sige": "OK",
     "bakitKungMeron": "理由は？（あれば）",
     "burahinAngAccountKo": "アカウントを削除",
-    "kapagMayBagoKangEmployer": "新しい雇用主ができたら、もらった招待コードを入れてください。参加する前に条件を見られます。参加すると「今日」「わたしの週」「食料庫」「わたしの給料」がまた開きます。",
+    "kapagMayBagoKangEmployer": "新しい管理者ができたら、もらった招待コードを入れてください。参加する前に条件を見られます。参加すると「今日」「わたしの週」「食料庫」「わたしの給料」がまた開きます。",
     "angRecordNaItinagoNg": "それぞれの家庭が保存した記録です。もう変わりません。",
     "itoAngRecordNgHousehold": "これは家庭があなたの仕事について記録したものです。家庭も同じ数字を見ています。",
     "paraSaLoanVisaO": "ローン、ビザ、次の仕事のために。PDF はこの家庭を離れても、保存した場所にあなたの電話の中に残ります。内容はすべて Linara の家庭の記録からのものです。",
@@ -76,7 +76,7 @@
     "hindiNakalagay": "記録なし",
     "dalawangBesesKadaBuwan": "月2回",
     "isangBesesKadaBuwan": "月1回",
-    "payslip": "給与明細 {paidCount} 件 ·\u00a0{v2}",
+    "payslip": "給与明細 {paidCount} 件 · {v2}",
     "leaveNaNakuha2": "取った休み（{year}）",
     "flagWage": "給料",
     "flagShift": "勤務時間",
@@ -86,6 +86,8 @@
     "flagOther": "その他",
     "walaPa": "まだありません",
     "leaveDays": "{count}日",
-    "flagNeedsReason": "送る前に、上から1つ選ぶか、メモを書いてください。"
+    "flagNeedsReason": "送る前に、上から1つ選ぶか、メモを書いてください。",
+    "stayIn": "住み込み",
+    "stayOut": "通い"
   }
 }

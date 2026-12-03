@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { colors, fonts } from "@/lib/theme";
+import { colors, fonts, space, type } from "@/lib/theme";
 import { formatClockTime, formatTimeSpan } from "@/lib/format";
 import { isOffline } from "@/lib/network";
 import { reopenedStatus } from "@/lib/today";
+import { taskChips } from "@/lib/task-chips";
 import {
   completeTicket,
   getTodayTasks,
@@ -17,55 +18,45 @@ import {
 import { enqueueSyncAction } from "@/services/sqlite-queue";
 import type { Workplaces } from "@/hooks/use-workplaces";
 import { PlaceTag } from "@/components/features/workplace/place-tag";
-
-import { TaskUpdates } from "./task-updates";
+import { NoTasksCard } from "@/components/features/today/no-tasks-card";
+import { Card } from "@/components/ui/card";
+import { Chip } from "@/components/ui/chip";
+import { PressFeedback } from "@/components/ui/press-feedback";
 import { Text } from "@/components/ui/text";
+import { useFocusRing } from "@/components/ui/use-focus-ring";
 import { useT } from "@/lib/i18n/locale-context";
-import type { MessageKey } from "@/lib/i18n/instance";
-
-const STATUS: Record<TodayTask["status"], { label: MessageKey; color: string }> = {
-  done: { label: "task.done", color: colors.pineTeal },
-  in_progress: { label: "task.doing", color: colors.terracottaInk },
-  blocked: { label: "task.onHold", color: colors.terracottaInk },
-  todo: { label: "task.toDo", color: colors.mutedInk },
-  cancelled: { label: "task.cancelled", color: colors.mutedInk },
-};
 
 /**
  * "Lahat ng task ngayon" (tester feedback: Today showed only one task). The
  * whole day as a shared checklist: she ticks a task off in whatever order she
  * does them, and unticks one she ticked by mistake (client feedback,
- * 2026-10-02). Tapping a task shows its note and its updates thread with the
- * household. The focus card above is still where Start, the photo and "Hindi
- * ko magagawa ngayon" live.
+ * 2026-10-02). Tapping a task opens its sheet (steps, note, updates thread
+ * with the household, Start, the photo and "Something wrong?" live there).
  *
- * "timeline" (her choice of Today layout) keeps it open and marks where now
- * falls in the day. With more than one house, each task says where it is,
- * and the house she picked narrows the list.
+ * "timeline" (her choice of Today layout, "Hours") keeps it open and marks
+ * where now falls in the day. With more than one house, each task says where
+ * it is, and the house she picked narrows the list.
  */
 export function TodayTaskList({
   helperId,
   householdId,
-  myUserId,
   onChanged,
+  onOpen,
   places,
   variant = "list",
-  emptyText,
 }: {
   helperId: string;
   householdId: string;
-  myUserId: string;
   /** Refreshes the rest of Today (focus card, tally) after a tick. */
   onChanged: () => void;
+  /** Opens the task sheet for this task. */
+  onOpen: (taskId: string) => void;
   places: Workplaces;
   variant?: "list" | "timeline";
-  /** Shown when today has no task. Without it an empty day shows nothing. */
-  emptyText?: string;
 }) {
   const t = useT();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(true);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [toggleError, setToggleError] = useState<string | null>(null);
   // The timeline's "now", moved along once a minute.
   const [nowAt, setNowAt] = useState(() => Date.now());
@@ -141,11 +132,7 @@ export function TodayTaskList({
   );
   if (tasks.length === 0) {
     // Listahan and Oras say so too, not only Isa-isa (QA F-LM-010).
-    return emptyText && tasksQuery.isSuccess ? (
-      <View style={styles.emptyCard}>
-        <Text style={styles.emptyText}>{emptyText}</Text>
-      </View>
-    ) : null;
+    return tasksQuery.isSuccess ? <NoTasksCard /> : null;
   }
   const done = tasks.filter((t) => t.status === "done").length;
   const timeline = variant === "timeline";
@@ -159,99 +146,106 @@ export function TodayTaskList({
     : -1;
 
   return (
-    <View style={styles.card}>
-      <Pressable
+    <Card testID="task-list" style={styles.card}>
+      <PressFeedback
+        testID="task-list-toggle"
         onPress={() => setOpen((o) => !o)}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         style={styles.header}
       >
         <View style={styles.headerText}>
-          <Text style={styles.title}>{t("today.lahatNgTaskNgayon")}</Text>
-          <Text style={styles.sub}>
+          <Text style={[type.cardTitle, styles.title]}>{t("today.lahatNgTaskNgayon")}</Text>
+          <Text style={[type.small, styles.sub]}>
             {t("today.doneOfTotal", { done, total: tasks.length })}
             {open && done < tasks.length ? t("today.iTsekAngNataposMo") : ""}
           </Text>
         </View>
-        <Ionicons name={open ? "chevron-up" : "chevron-down"} size={22} color={colors.mutedInk} />
-      </Pressable>
+        <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={colors.mutedInk} />
+      </PressFeedback>
 
       {shown
-        ? tasks.map((task, index) => {
-            const status = STATUS[task.status];
-            const expanded = expandedId === task.id;
-            const isDone = task.status === "done";
-            return (
-              <View key={task.id} style={styles.row}>
-                {index === nowIndex ? <NowLine at={nowAt} /> : null}
-                <View style={styles.rowHead}>
-                  <Pressable
-                    onPress={() => toggleMutation.mutate(task)}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: isDone }}
-                    accessibilityLabel={task.title}
-                    accessibilityHint={
-                      isDone ? t("today.ibalikBilangHindiPaTapos") : t("today.markahangTaposNa")
-                    }
-                    hitSlop={6}
-                    style={styles.check}
-                  >
-                    <Ionicons
-                      name={isDone ? "checkmark-circle" : "ellipse-outline"}
-                      size={30}
-                      color={isDone ? colors.pineTeal : colors.mutedInk}
-                    />
-                  </Pressable>
-                  <Pressable
-                    onPress={() => setExpandedId(expanded ? null : task.id)}
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded }}
-                    style={styles.rowTap}
-                  >
-                    <Text style={[styles.time, isDone && styles.taskDone]}>
-                      {formatTimeSpan(task.scheduledStart, task.durationMinutes)}
-                    </Text>
-                    <View style={styles.rowMain}>
-                      <Text
-                        style={[styles.taskTitle, isDone && styles.taskDone]}
-                        numberOfLines={expanded ? undefined : 2}
-                      >
-                        {task.title}
-                      </Text>
-                      <PlaceTag
-                        places={places}
-                        householdId={task.householdId}
-                        from={task.from}
-                        to={task.to}
-                      />
-                      <Text style={[styles.status, { color: status.color }]}>
-                        {t(status.label)}
-                      </Text>
-                    </View>
-                    <Ionicons
-                      name={expanded ? "chevron-up" : "chatbubble-ellipses-outline"}
-                      size={18}
-                      color={colors.mutedInk}
-                    />
-                  </Pressable>
-                </View>
-                {expanded ? (
-                  <View style={styles.detail}>
-                    {task.notes ? <Text style={styles.note}>{task.notes}</Text> : null}
-                    {task.status === "blocked" && task.blockReason ? (
-                      <Text style={styles.note}>
-                        {t("today.onHoldReason", { reason: task.blockReason })}
-                      </Text>
-                    ) : null}
-                    <TaskUpdates ticketId={task.id} myUserId={myUserId} />
-                  </View>
-                ) : null}
-              </View>
-            );
-          })
+        ? tasks.map((task, index) => (
+            <View key={task.id}>
+              {index === nowIndex ? <NowLine at={nowAt} /> : null}
+              <TaskRow
+                task={task}
+                first={index === 0}
+                places={places}
+                onToggle={() => toggleMutation.mutate(task)}
+                onOpen={() => onOpen(task.id)}
+              />
+            </View>
+          ))
         : null}
       {shown && nowIndex === tasks.length ? <NowLine at={nowAt} /> : null}
-      {shown && toggleError ? <Text style={styles.error}>{toggleError}</Text> : null}
+      {shown && toggleError ? (
+        <Text style={[type.small, styles.error]} accessibilityLiveRegion="polite">
+          {toggleError}
+        </Text>
+      ) : null}
+    </Card>
+  );
+}
+
+function TaskRow({
+  task,
+  first,
+  places,
+  onToggle,
+  onOpen,
+}: {
+  task: TodayTask;
+  first: boolean;
+  places: Workplaces;
+  onToggle: () => void;
+  onOpen: () => void;
+}) {
+  const t = useT();
+  const ring = useFocusRing();
+  const isDone = task.status === "done";
+  return (
+    <View testID={`task-row-${task.id}`} style={[styles.row, !first && styles.divider]}>
+      <PressFeedback
+        testID={`task-check-${task.id}`}
+        onPress={onToggle}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: isDone }}
+        accessibilityLabel={task.title}
+        accessibilityHint={
+          isDone ? t("today.ibalikBilangHindiPaTapos") : t("today.markahangTaposNa")
+        }
+        hitSlop={6}
+        style={styles.check}
+      >
+        <Ionicons
+          name={isDone ? "checkmark-circle" : "ellipse-outline"}
+          size={28}
+          color={isDone ? colors.headerGreen : colors.mutedInk}
+        />
+      </PressFeedback>
+      <PressFeedback
+        testID={`task-open-${task.id}`}
+        onPress={onOpen}
+        accessibilityRole="button"
+        accessibilityLabel={task.title}
+        {...ring.handlers}
+        style={[styles.rowTap, ring.style]}
+      >
+        <View style={styles.rowMain}>
+          <Text style={styles.time}>
+            {formatTimeSpan(task.scheduledStart, task.durationMinutes)}
+          </Text>
+          <Text style={[type.item, styles.taskTitle, isDone && styles.taskDone]} numberOfLines={2}>
+            {task.title}
+          </Text>
+          <PlaceTag places={places} householdId={task.householdId} from={task.from} to={task.to} />
+        </View>
+        {taskChips(task.status).map((c) => (
+          <Chip key={c.key} variant={c.variant} label={t(c.key)} small />
+        ))}
+        <Ionicons name="chevron-forward" size={16} color={colors.faint} />
+      </PressFeedback>
     </View>
   );
 }
@@ -261,7 +255,7 @@ function NowLine({ at }: { at: number }) {
   const t = useT();
   return (
     <View style={styles.nowLine} accessibilityLabel={t("today.ngayon")}>
-      <Text style={styles.nowText}>
+      <Text style={[type.chip, styles.nowText]}>
         {t("today.nowAt", { time: formatClockTime(new Date(at).toISOString()) })}
       </Text>
       <View style={styles.nowRule} />
@@ -270,56 +264,28 @@ function NowLine({ at }: { at: number }) {
 }
 
 const styles = StyleSheet.create({
-  emptyCard: {
-    borderRadius: 24,
-    padding: 20,
-    backgroundColor: colors.cardCream,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: "center",
-  },
-  emptyText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  card: {
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 4,
-    backgroundColor: colors.cardCream,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: 56,
-    gap: 12,
-  },
+  card: { paddingVertical: 4 },
+  header: { flexDirection: "row", alignItems: "center", minHeight: 52, gap: 12 },
   headerText: { flex: 1 },
-  title: { fontFamily: fonts.display, fontSize: 17, color: colors.ink },
-  sub: { fontSize: 13, color: colors.mutedInk },
-  row: { borderTopWidth: 1, borderTopColor: colors.border },
-  rowHead: { flexDirection: "row", alignItems: "center", gap: 4 },
-  check: { width: 44, minHeight: 52, alignItems: "flex-start", justifyContent: "center" },
+  title: { color: colors.ink },
+  sub: { color: colors.mutedInk },
+  row: { flexDirection: "row", alignItems: "center", gap: 2 },
+  divider: { borderTopWidth: 1, borderTopColor: colors.neutralTint },
+  check: { width: 40, minHeight: 52, alignItems: "flex-start", justifyContent: "center" },
   rowTap: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 8,
     minHeight: 52,
-    paddingVertical: 10,
+    paddingVertical: 8,
   },
-  time: { width: 64, fontSize: 13, fontWeight: "700", color: colors.mutedInk },
   rowMain: { flex: 1, gap: 2 },
-  taskTitle: { fontSize: 15, color: colors.ink },
-  taskDone: { color: colors.mutedInk, textDecorationLine: "line-through" },
-  status: { fontSize: 13, fontWeight: "700" },
-  detail: { gap: 10, paddingBottom: 14 },
-  note: { fontSize: 14, lineHeight: 20, color: colors.mutedInk },
-  error: { fontSize: 13, color: colors.terracottaInk, paddingBottom: 12 },
+  time: { fontFamily: fonts.bodyMedium, fontSize: 12, lineHeight: 18, color: colors.faint },
+  taskTitle: { color: colors.ink },
+  taskDone: { color: colors.faint, textDecorationLine: "line-through" },
+  error: { color: colors.apricotDeep, paddingBottom: space.cardPadding },
   nowLine: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6 },
-  nowText: { fontSize: 13, fontWeight: "700", color: colors.terracottaInk },
-  nowRule: { flex: 1, height: 2, borderRadius: 1, backgroundColor: colors.terracottaGold },
+  nowText: { color: colors.apricotDeep },
+  nowRule: { flex: 1, height: 2, borderRadius: 1, backgroundColor: colors.apricot },
 });

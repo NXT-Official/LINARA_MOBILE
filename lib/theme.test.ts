@@ -10,6 +10,10 @@ import {
   disabledButton,
   focusRing,
   placeholderColor,
+  radii,
+  space,
+  fonts,
+  type,
 } from "./theme";
 
 const HEX = /^#[0-9A-F]{6}$/i;
@@ -270,5 +274,125 @@ describe("text on the sign-in screens meets WCAG AA", () => {
 
   it("the accent word is large bold text (22 pt), so it needs 3:1", () => {
     expect(contrast(colors.accentWord, colors.cardCream)).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("member design tokens (Presko Haven member reference, pages 3 and 4)", () => {
+  it("adds the locked grey and keeps the old values", () => {
+    expect(colors.locked).toBe("#C9CECA");
+    expect(disabledButton).toEqual({ background: "#DCE8DC", label: "#55625A" });
+  });
+
+  it("type scale holds the drawn sizes", () => {
+    const size = (k: keyof typeof type) => type[k].fontSize;
+    expect(Object.keys(type).sort()).toEqual(
+      [
+        "greeting",
+        "screenTitle",
+        "sheetHeading",
+        "switcherName",
+        "cardTitle",
+        "button",
+        "item",
+        "body",
+        "small",
+        "smallest",
+        "cardLabel",
+        "chip",
+        "chipSmall",
+        "navLabel",
+        "navLabelActive",
+      ].sort(),
+    );
+    expect([
+      size("greeting"),
+      size("screenTitle"),
+      size("sheetHeading"),
+      size("switcherName"),
+      size("cardTitle"),
+      size("button"),
+      size("item"),
+      size("body"),
+      size("small"),
+      size("smallest"),
+      size("cardLabel"),
+      size("chip"),
+      size("chipSmall"),
+      size("navLabel"),
+      size("navLabelActive"),
+    ]).toEqual([25, 24, 17, 16, 14, 14, 13, 13, 12, 11, 12, 11, 10, 11, 11]);
+  });
+
+  it("weights follow the drawing: Bold titles and buttons, Regular body, Medium nav", () => {
+    for (const k of [
+      "greeting",
+      "screenTitle",
+      "sheetHeading",
+      "switcherName",
+      "cardTitle",
+      "button",
+      "item",
+      "cardLabel",
+      "chip",
+      "chipSmall",
+      "navLabelActive",
+    ] as const)
+      expect([k, type[k].weight]).toEqual([k, 700]);
+    for (const k of ["body", "small", "smallest"] as const)
+      expect([k, type[k].weight]).toEqual([k, 400]);
+    expect(type.navLabel.weight).toBe(500);
+  });
+
+  it("every type token uses a Poppins file that is loaded, matching its weight", () => {
+    const layout = readFileSync(new URL("../app/_layout.tsx", import.meta.url), "utf8") as string;
+    const byWeight: Record<number, string> = {
+      400: "Poppins_400Regular",
+      500: "Poppins_500Medium",
+      600: "Poppins_600SemiBold",
+      700: "Poppins_700Bold",
+    };
+    for (const [k, t] of Object.entries(type)) {
+      expect([k, t.fontFamily]).toEqual([k, byWeight[t.weight]]);
+      expect(Object.values(fonts)).toContain(t.fontFamily);
+      expect([k, layout.includes(t.fontFamily)]).toEqual([k, true]);
+    }
+  });
+
+  it("headings: line height about 1.1 and letter spacing -0.02em in px", () => {
+    for (const k of ["greeting", "screenTitle", "sheetHeading", "switcherName"] as const) {
+      const t = type[k];
+      expect([k, t.lineHeight / t.fontSize]).toEqual([k, expect.closeTo(1.1, 2)]);
+      expect([k, t.letterSpacing]).toEqual([k, expect.closeTo(t.fontSize * -0.02, 5)]);
+    }
+  });
+
+  it("body text: line height between 1.5 and 1.6, no tracking", () => {
+    for (const k of ["item", "body", "small", "smallest"] as const) {
+      const r = type[k].lineHeight / type[k].fontSize;
+      expect([k, r >= 1.5 && r <= 1.6]).toEqual([k, true]);
+      expect(type[k].letterSpacing).toBe(0);
+    }
+  });
+
+  it("card labels are tracked out, chips are not clipped", () => {
+    expect(type.cardLabel.letterSpacing).toBeGreaterThan(0);
+    for (const t of Object.values(type)) {
+      expect(t.lineHeight).toBeGreaterThanOrEqual(t.fontSize);
+      expect(Number.isFinite(t.letterSpacing)).toBe(true);
+    }
+  });
+
+  it("radii and spacing hold the drawn values", () => {
+    expect(radii).toEqual({ button: 12, card: 17, chip: 999, input: 12, sheetTop: 24 });
+    expect(space).toEqual({ cardPadding: 12, cardGap: 8, screenSide: 16 });
+  });
+
+  it("muted and locked text meet the contrast the drawing implies", () => {
+    expect(contrast(colors.mutedInk, colors.cardCream)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(colors.apricotDeep, colors.apricotTint)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(colors.mutedInk, colors.greyChip)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(colors.cardCream, "#1E2B20")).toBeGreaterThanOrEqual(4.5);
+    // The locked grey is a "not available" look: it is meant to be below AA.
+    expect(contrast(colors.locked, colors.cardCream)).toBeLessThan(3);
   });
 });

@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
-import { colors, fonts } from "@/lib/theme";
+import { colors, radii, type } from "@/lib/theme";
 import { formatHoursMinutes } from "@/lib/format";
 import {
   canCancelLeave,
@@ -11,11 +11,10 @@ import {
   requestsToList,
 } from "@/lib/leave";
 import { DateTimeField } from "@/components/ui/date-time-field";
-import { TextField } from "@/components/ui/text-field";
 import { PrimaryButton } from "@/components/ui/primary-button";
 import type { Leave, LeaveKind, LeaveReason, LeaveStatus, SilBalance } from "@/services/api/leave";
 
-import { RequestDisclosure } from "./request-disclosure";
+import { PayField } from "./pay-field";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/i18n/locale-context";
 import type { MessageKey } from "@/lib/i18n/instance";
@@ -52,11 +51,42 @@ const STATUS_LABEL: Record<LeaveStatus, MessageKey> = {
   cancelled: "request.cancelled",
 };
 
+/** What she has typed so far. Lives in the Time off card, so closing the sheet keeps it. */
+export function useLeaveDraft() {
+  const [pickedKind, setKind] = useState<LeaveKind | null>(null);
+  const [reason, setReason] = useState<LeaveReason>("vacation");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [note, setNote] = useState("");
+  const [sendError, setSendError] = useState<string | null>(null);
+  const reset = () => {
+    setStartDate("");
+    setEndDate("");
+    setNote("");
+  };
+  return {
+    pickedKind,
+    setKind,
+    reason,
+    setReason,
+    startDate,
+    setStartDate,
+    endDate,
+    setEndDate,
+    note,
+    setNote,
+    sendError,
+    setSendError,
+    reset,
+  };
+}
+export type LeaveDraft = ReturnType<typeof useLeaveDraft>;
+
 /**
- * Leave request card on My Pay: whole days off of three kinds, with what she
- * has left of each, and her recent leave. Leave a manager recorded for her
- * (she called in sick) asks her to confirm it here; a dispute flags it to the
- * manager without undoing it.
+ * The body of the Leave sheet on the Time off card: whole days off of three
+ * kinds, with what she has left of each, and her recent leave. Leave a manager
+ * recorded for her (she called in sick) asks her to confirm it here; a dispute
+ * flags it to the manager without undoing it.
  *
  * Every check here is advisory. `request_leave` applies the balances,
  * overlaps and dates on the server. A refused request keeps what she filled
@@ -74,6 +104,8 @@ export function LeaveRequestForm({
   onCancel,
   onAck,
   busyId,
+  draft,
+  onClose,
 }: {
   sil: SilBalance | undefined;
   restOwedMinutes: number;
@@ -82,7 +114,7 @@ export function LeaveRequestForm({
   /** The household's date from Postgres, never the phone's. */
   householdToday: string | undefined;
   submitting: boolean;
-  /** Why her last cancel or answer didn't go through, in Taglish. */
+  /** Why her last cancel or answer didn't go through, in her language. */
   error: string | null;
   onSubmit: (
     kind: LeaveKind,
@@ -95,15 +127,13 @@ export function LeaveRequestForm({
   onAck: (id: string, ack: "confirmed" | "disputed") => void;
   /** The row a cancel or answer is in flight for. */
   busyId: string | null;
+  draft: LeaveDraft;
+  /** Close the sheet (after a send, or "Never mind"). */
+  onClose: () => void;
 }) {
   const t = useT();
-  const [pickedKind, setKind] = useState<LeaveKind | null>(null);
-  const [reason, setReason] = useState<LeaveReason>("vacation");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-  const [note, setNote] = useState("");
-  const [open, setOpen] = useState(false);
-  const [sendError, setSendError] = useState<string | null>(null);
+  const { pickedKind, reason, startDate, endDate, note, sendError } = draft;
+  const sending = useRef(false);
 
   const days = countLeaveDays(startDate, endDate || startDate, weeklyRestDay);
   const silLeft = sil?.days ?? 0;
@@ -114,28 +144,27 @@ export function LeaveRequestForm({
   const canSubmit = kind !== null && days > 0 && blocked === null && !submitting;
 
   const handleSubmit = async () => {
-    if (!canSubmit || kind === null) return;
-    setSendError(null);
+    // A second tap before `submitting` reaches the screen must not send twice.
+    if (!canSubmit || kind === null || sending.current) return;
+    sending.current = true;
+    draft.setSendError(null);
     try {
       await onSubmit(kind, reason, startDate, endDate || startDate, note.trim() || undefined);
     } catch (e) {
-      setSendError(e instanceof Error ? e.message : String(e));
+      draft.setSendError(e instanceof Error ? e.message : String(e));
       return;
+    } finally {
+      sending.current = false;
     }
-    setStartDate("");
-    setEndDate("");
-    setNote("");
-    setOpen(false);
+    draft.reset();
+    onClose();
   };
 
   const toConfirm = leave.filter((l) => l.helperAck === "pending");
   const recent = requestsToList(leave.filter((l) => l.helperAck !== "pending"));
 
   return (
-    <View style={styles.card}>
-      <Text style={styles.cardTitle} accessibilityRole="header">
-        {t("pay.mgaLeave")}
-      </Text>
+    <View style={styles.body}>
       <Text style={styles.hint}>
         {sil?.yearEnd
           ? t("pay.silLeft", {
@@ -159,17 +188,19 @@ export function LeaveRequestForm({
               count: l.days,
             })}
           </Text>
-          <View style={styles.chips}>
-            <PrimaryButton
-              label={t("pay.tama")}
-              onPress={() => onAck(l.id, "confirmed")}
-              loading={busyId === l.id}
-            />
+          <View style={styles.buttons}>
             <PrimaryButton
               label={t("pay.hindiTama")}
               variant="secondary"
+              size="compact"
               onPress={() => onAck(l.id, "disputed")}
               disabled={busyId === l.id}
+            />
+            <PrimaryButton
+              label={t("pay.tama")}
+              size="compact"
+              onPress={() => onAck(l.id, "confirmed")}
+              loading={busyId === l.id}
             />
           </View>
         </View>
@@ -216,85 +247,91 @@ export function LeaveRequestForm({
         </View>
       )}
       {error ? <Text style={styles.warning}>{error}</Text> : null}
-      <RequestDisclosure
-        open={open}
-        onOpenChange={setOpen}
-        openLabel={t("pay.humilingNgLeave")}
-        busy={submitting}
-      >
-        {/* Labelled like the fields below, so a missing pick has a name (QA F-LM-007). */}
-        <Text style={styles.fieldLabel}>{t("pay.paanoBabayaran")}</Text>
-        <View style={styles.chips} accessibilityRole="radiogroup">
-          {ASKABLE.map((a) => (
-            <Chip
-              key={a.kind}
-              label={t(a.label)}
-              selected={kind === a.kind}
-              onPress={() => setKind(a.kind)}
-            />
-          ))}
-        </View>
-        <Text style={styles.hint}>
-          {t(ASKABLE.find((a) => a.kind === kind)?.hint ?? "pay.pumiliKungPaanoBabayaranAng")}
+
+      {/* Labelled like the fields below, so a missing pick has a name (QA F-LM-007). */}
+      <Text style={styles.fieldLabel}>{t("pay.paanoBabayaran")}</Text>
+      <View style={styles.chips} accessibilityRole="radiogroup">
+        {ASKABLE.map((a) => (
+          <Chip
+            key={a.kind}
+            label={t(a.label)}
+            selected={kind === a.kind}
+            onPress={() => draft.setKind(a.kind)}
+          />
+        ))}
+      </View>
+      <Text style={styles.hint}>
+        {t(ASKABLE.find((a) => a.kind === kind)?.hint ?? "pay.pumiliKungPaanoBabayaranAng")}
+      </Text>
+      {kind === "in_kind" && blocked ? <Text style={styles.warning}>{blocked}</Text> : null}
+
+      <Text style={styles.fieldLabel}>{t("pay.dahilan")}</Text>
+      <View style={styles.chips} accessibilityRole="radiogroup">
+        {REASONS.map((r) => (
+          <Chip
+            key={r.reason}
+            label={t(r.label)}
+            selected={reason === r.reason}
+            onPress={() => draft.setReason(r.reason)}
+          />
+        ))}
+      </View>
+
+      <DateTimeField
+        label={t("pay.unangAraw")}
+        mode="date"
+        value={startDate}
+        onChange={(v) => {
+          draft.setStartDate(v);
+          if (endDate && endDate < v) draft.setEndDate(v);
+        }}
+        placeholder={t("pay.pumiliNgPetsa")}
+        minimumIsoDate={householdToday}
+      />
+      <DateTimeField
+        label={t("pay.hulingAraw")}
+        mode="date"
+        value={endDate}
+        onChange={draft.setEndDate}
+        placeholder={t("pay.kungIsangArawLangIwanang")}
+        minimumIsoDate={startDate || householdToday}
+      />
+      <PayField
+        label={t("pay.talaKungMeron")}
+        value={note}
+        onChangeText={draft.setNote}
+        placeholder={t("pay.piyesta")}
+      />
+
+      {startDate ? (
+        <Text style={styles.preview}>
+          {days === 0
+            ? t("pay.restDayMoLahatNg")
+            : `${days} araw${kind === "sil" && blocked ? `. ${blocked}` : ""}`}
         </Text>
-        {kind === "in_kind" && blocked ? <Text style={styles.warning}>{blocked}</Text> : null}
+      ) : null}
 
-        <Text style={styles.fieldLabel}>{t("pay.dahilan")}</Text>
-        <View style={styles.chips} accessibilityRole="radiogroup">
-          {REASONS.map((r) => (
-            <Chip
-              key={r.reason}
-              label={t(r.label)}
-              selected={reason === r.reason}
-              onPress={() => setReason(r.reason)}
-            />
-          ))}
-        </View>
-
-        <DateTimeField
-          label={t("pay.unangAraw")}
-          mode="date"
-          value={startDate}
-          onChange={(v) => {
-            setStartDate(v);
-            if (endDate && endDate < v) setEndDate(v);
-          }}
-          placeholder={t("pay.pumiliNgPetsa")}
-          minimumIsoDate={householdToday}
+      {kind === null && days > 0 ? (
+        <Text style={styles.warning}>{t("pay.pumiliMunaSaPaanoBabayaran")}</Text>
+      ) : null}
+      {sendError ? <Text style={styles.warning}>{sendError}</Text> : null}
+      <View style={styles.buttons}>
+        <PrimaryButton
+          label={t("pay.huwagNaLang")}
+          variant="secondary"
+          size="compact"
+          testID="timeoff-leave-cancel"
+          disabled={submitting}
+          onPress={onClose}
         />
-        <DateTimeField
-          label={t("pay.hulingAraw")}
-          mode="date"
-          value={endDate}
-          onChange={setEndDate}
-          placeholder={t("pay.kungIsangArawLangIwanang")}
-          minimumIsoDate={startDate || householdToday}
-        />
-        <TextField
-          label={t("pay.talaKungMeron")}
-          value={note}
-          onChangeText={setNote}
-          placeholder={t("pay.piyesta")}
-        />
-
-        {startDate ? (
-          <Text style={styles.preview}>
-            {days === 0
-              ? t("pay.restDayMoLahatNg")
-              : `${days} araw${kind === "sil" && blocked ? `. ${blocked}` : ""}`}
-          </Text>
-        ) : null}
-
-        {kind === null && days > 0 ? (
-          <Text style={styles.warning}>{t("pay.pumiliMunaSaPaanoBabayaran")}</Text>
-        ) : null}
-        {sendError ? <Text style={styles.warning}>{sendError}</Text> : null}
         <PrimaryButton
           label={submitting ? t("pay.sinesend") : t("pay.ipadalaSaManager")}
-          onPress={handleSubmit}
+          size="compact"
+          testID="timeoff-leave-submit"
+          onPress={() => void handleSubmit()}
           disabled={!canSubmit}
         />
-      </RequestDisclosure>
+      </View>
     </View>
   );
 }
@@ -322,116 +359,50 @@ function Chip({
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: 20,
-    padding: 16,
-    backgroundColor: colors.cardCream,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: 10,
-  },
-  // The card's own title, like the rest of the app's cards (was a small
-  // coloured label above nothing: an eyebrow, audit 2026-10-29).
-  cardTitle: {
-    fontFamily: fonts.display,
-    fontSize: 17,
-    color: colors.ink,
-  },
-  hint: {
-    fontSize: 13,
-    color: colors.mutedInk,
-  },
-  fieldLabel: {
-    fontSize: 13,
-    fontWeight: "500",
-    color: colors.ink,
-  },
-  chips: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
+  body: { gap: 10 },
+  hint: { ...type.small, color: colors.mutedInk },
+  fieldLabel: { ...type.item, color: colors.ink },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: 14,
-    borderRadius: 999,
+    borderRadius: radii.chip,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.neutralTint,
     backgroundColor: colors.sand,
     justifyContent: "center",
   },
-  chipSelected: {
-    backgroundColor: colors.pineTeal,
-    borderColor: colors.pineTeal,
-  },
-  chipText: {
-    fontSize: 13,
-    fontFamily: fonts.bodyBold,
-    color: colors.ink,
-  },
-  chipTextSelected: {
-    color: colors.cardCream,
-  },
+  chipSelected: { backgroundColor: colors.headerGreen, borderColor: colors.headerGreen },
+  chipText: { ...type.item, color: colors.ink },
+  chipTextSelected: { color: colors.cardCream },
   confirm: {
     gap: 8,
     padding: 12,
-    borderRadius: 16,
-    backgroundColor: colors.terracottaWash,
+    borderRadius: radii.button,
+    backgroundColor: colors.apricotTint,
   },
-  confirmTitle: {
-    fontSize: 13,
-    fontFamily: fonts.bodyBold,
-    color: colors.ink,
-  },
-  preview: {
-    fontSize: 13,
-    fontFamily: fonts.bodyBold,
-    color: colors.ink,
-  },
-  warning: {
-    fontSize: 13,
-    fontFamily: fonts.bodyBold,
-    color: colors.terracottaInk,
-  },
+  confirmTitle: { ...type.item, color: colors.ink },
+  preview: { ...type.item, color: colors.ink },
+  warning: { ...type.item, color: colors.apricotDeep },
   list: {
     gap: 8,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: colors.neutralTint,
     paddingTop: 10,
   },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  rowLeft: {
-    flexShrink: 1,
-  },
-  rowTitle: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 13,
-    color: colors.ink,
-  },
-  rowMeta: {
-    fontSize: 13,
-    color: colors.mutedInk,
-  },
-  status: {
-    fontSize: 13,
-    fontFamily: fonts.bodyBold,
-    color: colors.mutedInk,
-  },
+  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  rowLeft: { flexShrink: 1 },
+  rowTitle: { ...type.item, color: colors.ink },
+  rowMeta: { ...type.small, color: colors.mutedInk },
+  status: { ...type.item, color: colors.mutedInk },
   cancelButton: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
+    minHeight: 32,
+    justifyContent: "center",
+    paddingHorizontal: 12,
+    borderRadius: radii.chip,
     borderWidth: 1,
     borderColor: colors.mutedInk,
   },
-  cancelText: {
-    fontSize: 13,
-    fontFamily: fonts.bodyBold,
-    color: colors.mutedInk,
-  },
+  cancelText: { ...type.chip, color: colors.mutedInk },
+  buttons: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 8 },
 });

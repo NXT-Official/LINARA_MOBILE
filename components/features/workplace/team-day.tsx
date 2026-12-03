@@ -1,25 +1,21 @@
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 
-import { colors, fonts } from "@/lib/theme";
+import { colors, fonts, radii, space, type } from "@/lib/theme";
 import { formatClockTime } from "@/lib/format";
 import { startOfToday, startOfTomorrow } from "@/lib/today";
+import { taskChips } from "@/lib/task-chips";
 import type { Workplaces } from "@/hooks/use-workplaces";
 import { getTeamDay, type TeamDayTask } from "@/services/api/workplaces";
 
 import { PlaceTag } from "./place-tag";
+import { Card } from "@/components/ui/card";
+import { Chip } from "@/components/ui/chip";
+import { PressFeedback } from "@/components/ui/press-feedback";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/i18n/locale-context";
-import type { MessageKey } from "@/lib/i18n/instance";
-
-const STATUS: Record<TeamDayTask["status"], MessageKey> = {
-  todo: "task.toDo",
-  in_progress: "task.doing",
-  blocked: "task.onHold",
-  done: "task.done",
-};
 
 /**
  * "Ang team ko ngayon": what her teammates are on today, in every team she's
@@ -46,114 +42,90 @@ export function TeamDay({ places, helperId }: { places: Workplaces; helperId: st
   for (const task of tasks) byTeam.set(task.teamName, [...(byTeam.get(task.teamName) ?? []), task]);
 
   return (
-    <View style={styles.card}>
-      <Pressable
+    <Card testID="team-day" style={styles.card}>
+      <PressFeedback
         onPress={() => setOpen((o) => !o)}
         accessibilityRole="button"
+        accessibilityLabel={t("today.angTeamKoNgayon")}
         accessibilityState={{ expanded: open }}
         style={styles.header}
       >
-        <Ionicons name="people-outline" size={18} color={colors.pineTeal} />
-        <Text style={styles.title}>{t("today.angTeamKoNgayon")}</Text>
+        <View style={styles.tile} importantForAccessibility="no-hide-descendants">
+          <Ionicons name="people-outline" size={16} color={colors.headerGreen} />
+        </View>
+        <Text style={[type.cardTitle, styles.title]}>{t("today.angTeamKoNgayon")}</Text>
         <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={colors.mutedInk} />
-      </Pressable>
-      {open &&
-        (query.isLoading ? (
-          <ActivityIndicator color={colors.pineTeal} />
-        ) : query.isError ? (
-          <Text style={styles.muted}>{t("today.hindiMaLoadNgayonSubukan")}</Text>
-        ) : tasks.length === 0 ? (
-          <Text style={styles.muted}>{t("today.walaPangTaskAngTeam")}</Text>
-        ) : (
-          [...byTeam.entries()].map(([team, list]) => (
-            <View key={team} style={styles.group}>
-              <Text style={styles.team}>{team}</Text>
-              {list.map((task) => (
-                <View key={task.id} style={styles.row}>
-                  <Text style={styles.time}>{formatClockTime(task.scheduledStart)}</Text>
-                  <View style={styles.body}>
-                    <Text
-                      style={[styles.taskTitle, task.status === "done" && styles.done]}
-                      numberOfLines={2}
-                    >
-                      {task.helperName}: {task.title}
-                    </Text>
-                    <PlaceTag
-                      places={places}
-                      householdId={task.householdId}
-                      from={task.from}
-                      to={task.to}
-                    />
+      </PressFeedback>
+      {open ? (
+        <View style={styles.body}>
+          {query.isLoading ? (
+            <ActivityIndicator color={colors.headerGreen} />
+          ) : query.isError ? (
+            <Text style={[type.body, styles.muted]}>{t("today.hindiMaLoadNgayonSubukan")}</Text>
+          ) : tasks.length === 0 ? (
+            <Text style={[type.body, styles.muted]}>{t("today.walaPangTaskAngTeam")}</Text>
+          ) : (
+            [...byTeam.entries()].map(([team, list]) => (
+              <View key={team} style={styles.group}>
+                <Text style={[type.cardLabel, styles.team]}>{team}</Text>
+                {list.map((task, i) => (
+                  <View key={task.id} style={[styles.row, i > 0 && styles.divider]}>
+                    <View style={styles.body2}>
+                      <Text style={styles.time}>{formatClockTime(task.scheduledStart)}</Text>
+                      <Text
+                        style={[type.item, styles.taskTitle, task.status === "done" && styles.done]}
+                        numberOfLines={2}
+                      >
+                        {task.helperName}: {task.title}
+                      </Text>
+                      <PlaceTag
+                        places={places}
+                        householdId={task.householdId}
+                        from={task.from}
+                        to={task.to}
+                      />
+                    </View>
+                    {taskChips(task.status).map((c) => (
+                      <Chip key={c.key} variant={c.variant} label={t(c.key)} small />
+                    ))}
                   </View>
-                  <Text style={styles.status}>{t(STATUS[task.status])}</Text>
-                </View>
-              ))}
-            </View>
-          ))
-        ))}
-    </View>
+                ))}
+              </View>
+            ))
+          )}
+        </View>
+      ) : null}
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: 24,
-    padding: 16,
-    gap: 12,
-    backgroundColor: colors.cardCream,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
+  card: { padding: 0, overflow: "hidden" },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    minHeight: 48,
+    gap: 12,
+    minHeight: 56,
+    paddingHorizontal: space.cardPadding + 2,
+    paddingVertical: space.cardPadding,
   },
-  title: {
-    flex: 1,
-    fontFamily: fonts.display,
-    fontSize: 17,
-    color: colors.ink,
+  tile: {
+    width: 32,
+    height: 32,
+    borderRadius: radii.button - 2,
+    backgroundColor: colors.sageTint,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  muted: {
-    fontSize: 14,
-    color: colors.mutedInk,
-  },
-  group: {
-    gap: 8,
-  },
-  team: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.mutedInk,
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-  },
-  time: {
-    width: 64,
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.mutedInk,
-  },
-  body: {
-    flex: 1,
-    gap: 2,
-  },
-  taskTitle: {
-    fontSize: 14,
-    color: colors.ink,
-  },
-  done: {
-    color: colors.mutedInk,
-    textDecorationLine: "line-through",
-  },
-  status: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.mutedInk,
-  },
+  title: { flex: 1, color: colors.ink },
+  body: { gap: 12, paddingHorizontal: space.cardPadding + 2, paddingBottom: space.cardPadding + 2 },
+  muted: { color: colors.mutedInk },
+  group: { gap: 4 },
+  team: { color: colors.mutedInk },
+  row: { flexDirection: "row", alignItems: "flex-start", gap: 10, paddingVertical: 8 },
+  divider: { borderTopWidth: 1, borderTopColor: colors.neutralTint },
+  body2: { flex: 1, gap: 2 },
+  time: { fontFamily: fonts.bodyMedium, fontSize: 12, lineHeight: 18, color: colors.faint },
+  taskTitle: { color: colors.ink },
+  done: { color: colors.faint, textDecorationLine: "line-through" },
 });

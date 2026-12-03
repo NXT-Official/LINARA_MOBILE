@@ -11,7 +11,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 
 import { useT } from "@/lib/i18n/locale-context";
-import { authMetrics, authScale, colors, focusRing, placeholderColor } from "@/lib/theme";
+import { authMetrics, authScale, colors, focusRing, placeholderColor, radii } from "@/lib/theme";
 import { Text, TextInput } from "@/components/ui/text";
 
 /** The header green at about a third strength: selected words stay readable. */
@@ -20,7 +20,7 @@ export const SELECTION_COLOR = "#3D5A4559";
 /**
  * Labeled text input shared by the onboarding forms. A small Medium near-black
  * label sits above a filled field (page background); focused, the field turns
- * white with a 1.5 pt near-black border. The cursor and selection are the
+ * white with a 1.5 pt header green border. The cursor and selection are the
  * header green. Errors render inline below the field rather than
  * as a toast. A `secureTextEntry` field gets an eye button to show or hide
  * the password. `labelAction` puts a small link on the label's right (the
@@ -205,13 +205,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     minHeight: 50,
-    borderRadius: 10,
+    borderRadius: radii.input,
     borderWidth: 1.5,
     borderColor: colors.border,
     backgroundColor: colors.sand,
   },
   fieldFocused: {
-    borderColor: colors.ink,
+    borderColor: colors.headerGreen,
     backgroundColor: colors.cardCream,
   },
   // terracottaInk: plain terracottaGold is too faint for an error.

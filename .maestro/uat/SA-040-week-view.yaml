@@ -5,10 +5,11 @@ name: SA-040 Week view
 tags: [uat, helper]
 ---
 - runFlow: ../common/sign-in-staff.yaml
-- tapOn: "Linggo ko"
+- tapOn:
+    id: "tab-week"
 - assertVisible: "Ngayon"
 - scrollUntilVisible:
-    element: "Rest day mo. Pahinga."
+    element: "Rest day mo."
 - tapOn: "Susunod na linggo"
 - assertVisible: "Bumalik sa ngayon"
 - tapOn: "Nakaraang linggo"

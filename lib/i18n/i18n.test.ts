@@ -33,15 +33,18 @@ describe("locales", () => {
     for (const l of LOCALES) expect(parseLocale(l.code)).toBe(l.code);
   });
 
-  it("the console's set, with Taglish for Filipino, each named in its own language", () => {
+  it("the console's set, the default shown as Filipino (code tl), each named in its own language", () => {
     expect(LOCALES.map((l) => l.label)).toEqual([
-      "Taglish",
+      "Filipino",
       "English",
       "Español",
       "简体中文",
       "日本語",
     ]);
     expect(localeLabel("ja")).toBe("日本語");
+    // Only the label changed: the code, the stored value and the chip stay.
+    expect(LOCALES[0].code).toBe("tl");
+    expect(localeLabel("tl")).toBe("Filipino");
   });
 });
 

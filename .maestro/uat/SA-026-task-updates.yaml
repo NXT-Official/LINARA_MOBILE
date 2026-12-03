@@ -5,13 +5,17 @@ name: SA-026 Task updates
 tags: [uat, helper, changes-data, needs-setup]
 ---
 - runFlow: ../common/sign-in-staff.yaml
-# Updates live in Listahan: tapping a task's row opens them.
+# Updates live in the task sheet: switch to the list, tap a task's row (task-open-<id>).
 - scrollUntilVisible:
-    element: "Listahan"
-- tapOn: "Listahan"
+    element:
+      id: "view-list"
+- tapOn:
+    id: "view-list"
 - scrollUntilVisible:
-    element: "Gagawin"
-- tapOn: "Gagawin"
+    element:
+      id: "task-open-.*"
+- tapOn:
+    id: "task-open-.*"
 - scrollUntilVisible:
     element: "Hal. Naubos na ang sabon, bumili ako"
 - tapOn: "Hal. Naubos na ang sabon, bumili ako"

@@ -1,59 +1,111 @@
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useT } from "@/lib/i18n/locale-context";
-import { colors, fonts } from "@/lib/theme";
-import { formatClockTime, formatShiftTime } from "@/lib/format";
-import { startOfToday } from "@/lib/today";
+import { colors, radii, space, type } from "@/lib/theme";
+import { shiftHoursLabel, shortShiftTime } from "@/lib/shift-chips";
+import { taskSheetLabel } from "@/lib/task-label";
+import { TaskSheetView } from "@/components/features/today/task-sheet";
+import { toIsoDate } from "@/lib/datetime-fields";
 import {
   monthNames,
   addDays,
   buildDays,
+  householdToday,
+  monthFromOffset,
   monthRange,
   rangeLabel,
+  weekStartFromOffset,
   type WeekDay,
   type WeekTimeOff,
 } from "@/lib/week";
 import { useRealtimeSubscription } from "@/hooks/use-realtime-subscription";
+import { MemberHeader } from "@/components/features/shell/member-header";
+import { DayRow } from "@/components/features/week/day-row";
 import { MonthGrid } from "@/components/features/week/month-grid";
 import { getMyHelperProfile } from "@/services/api/helper-profile";
-import { getMyLeave, type LeaveKind } from "@/services/api/leave";
+import { getHouseholdCutoff } from "@/services/api/cutoff";
+import { getMyLeave } from "@/services/api/leave";
 import { getMyRestOffRequests } from "@/services/api/rest-off";
 import { getMyTasksBetween, type WeekTask } from "@/services/api/tickets";
-import { Text } from "@/components/ui/text";
+import { Card } from "@/components/ui/card";
+import { PressFeedback } from "@/components/ui/press-feedback";
+import { SegmentedSwitch } from "@/components/ui/segmented-switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadError } from "@/components/ui/load-error";
+import { Text } from "@/components/ui/text";
+import { useFocusRing } from "@/components/ui/use-focus-ring";
 import { usePullRefresh } from "@/hooks/use-pull-refresh";
-import type { MessageKey } from "@/lib/i18n/instance";
 
 type Mode = "week" | "month";
 
-const LEAVE_LABEL: Record<LeaveKind, MessageKey> = {
-  sil: "leaveKind.sil",
-  in_kind: "leaveKind.inKindShort",
-  unpaid: "leaveKind.unpaidShort",
-  extra_paid: "leaveKind.extraPaidShort",
-};
+/** The query window is padded so a household in another zone than the phone still gets its days. */
+const ZONE_PAD_DAYS = 2;
 
 /**
  * My Week (concept doc section 7, "the dignity win"): her shift, break and
  * rest day, her days off, and what's scheduled for her, so she can see her
- * rest coming and plan her own life around a predictable week. Seven days
- * from today by default; she can page through weeks or look at a whole month.
- * Only her own tickets -- never the household's whole calendar.
+ * rest coming and plan her own life around a predictable week. Monday to
+ * Sunday, paged by week, or a whole month. "Today" is the household's day, not
+ * the phone's. Only her own tickets: never the household's whole calendar.
  */
 export default function WeekScreen() {
+  const t = useT();
+  return (
+    <View style={styles.screen}>
+      <MemberHeader
+        title={t("tabs.week")}
+        accent={t("shell.accentWeek")}
+        tip={{
+          title: t("tabs.week"),
+          body: t("week.angShiftMoAngRest"),
+          label: t("shell.tipLabel", { title: t("tabs.week") }),
+        }}
+      />
+      <WeekContent />
+    </View>
+  );
+}
+
+function NavButton({
+  icon,
+  label,
+  onPress,
+  testID,
+}: {
+  icon: "chevron-back" | "chevron-forward";
+  label: string;
+  onPress: () => void;
+  testID: string;
+}) {
+  const ring = useFocusRing();
+  return (
+    <PressFeedback
+      testID={testID}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      {...ring.handlers}
+      style={[styles.navButton, ring.style]}
+    >
+      <Ionicons name={icon} size={22} color={colors.headerGreen} />
+    </PressFeedback>
+  );
+}
+
+function WeekContent() {
   const queryClient = useQueryClient();
   const pull = usePullRefresh();
   const t = useT();
   const [mode, setMode] = useState<Mode>("week");
-  const [weekStart, setWeekStart] = useState(() => startOfToday(new Date()));
-  const [month, setMonth] = useState(() => {
-    const now = new Date();
-    return { year: now.getFullYear(), month: now.getMonth() };
-  });
+  // Pages relative to the household's today, so the household clock decides.
+  const [weekOffset, setWeekOffset] = useState(0);
+  const [monthOffset, setMonthOffset] = useState(0);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [openTask, setOpenTask] = useState<WeekTask | null>(null);
+  const backRing = useFocusRing();
 
   const profileQuery = useQuery({
     queryKey: ["my-helper-profile"],
@@ -62,10 +114,24 @@ export default function WeekScreen() {
   const profile = profileQuery.data;
   const helperId = profile?.id ?? null;
 
+  // The household's own clock (same key as My Pay, so one fetch serves both).
+  const paydayInterval = profile?.paydayInterval ?? null;
+  const cutoffQuery = useQuery({
+    queryKey: ["household-cutoff", paydayInterval],
+    queryFn: () => getHouseholdCutoff(paydayInterval as "semi_monthly" | "monthly"),
+    enabled: Boolean(paydayInterval),
+  });
+  const timeZone = cutoffQuery.data?.timezone ?? null;
+  const now = new Date();
+  const today = householdToday(now, timeZone);
+
+  const month = monthFromOffset(today, monthOffset);
   const range =
-    mode === "week" ? { start: weekStart, count: 7 } : monthRange(month.year, month.month);
-  const from = range.start;
-  const to = addDays(range.start, range.count);
+    mode === "week"
+      ? { start: weekStartFromOffset(today, weekOffset), count: 7 }
+      : monthRange(month.year, month.month);
+  const from = addDays(range.start, -ZONE_PAD_DAYS);
+  const to = addDays(range.start, range.count + ZONE_PAD_DAYS);
 
   const weekQuery = useQuery({
     queryKey: ["my-week", helperId, from.toISOString(), to.toISOString()],
@@ -92,31 +158,27 @@ export default function WeekScreen() {
     profile?.householdId,
   );
 
-  const shiftLine = profile
-    ? `${formatShiftTime(profile.shiftStart)} – ${formatShiftTime(profile.shiftEnd)}` +
+  const hours = profile
+    ? (shiftHoursLabel(profile.shiftStart, profile.shiftEnd) ?? "") +
       (profile.breakStart && profile.breakEnd
         ? t("week.break", {
-            v1: formatShiftTime(profile.breakStart),
-            v2: formatShiftTime(profile.breakEnd),
+            v1: shortShiftTime(profile.breakStart),
+            v2: shortShiftTime(profile.breakEnd),
           })
         : "")
     : "";
+  const shiftLine = hours ? t("week.shiftLabel", { hours }) : "";
 
-  const today = startOfToday(new Date());
-  const showingNow =
-    mode === "week"
-      ? weekStart.getTime() === today.getTime()
-      : month.year === today.getFullYear() && month.month === today.getMonth();
-  const step = (dir: -1 | 1) =>
-    mode === "week"
-      ? setWeekStart((d) => addDays(d, 7 * dir))
-      : setMonth(({ year, month: m }) => {
-          const d = new Date(year, m + dir, 1);
-          return { year: d.getFullYear(), month: d.getMonth() };
-        });
+  const showingNow = mode === "week" ? weekOffset === 0 : monthOffset === 0;
+  const step = (dir: -1 | 1) => {
+    if (mode === "week") setWeekOffset((o) => o + dir);
+    else setMonthOffset((o) => o + dir);
+    setSelected(null);
+  };
   const goToday = () => {
-    setWeekStart(today);
-    setMonth({ year: today.getFullYear(), month: today.getMonth() });
+    setWeekOffset(0);
+    setMonthOffset(0);
+    setSelected(null);
   };
 
   const timeOff: WeekTimeOff[] = restOffQuery.data ?? [];
@@ -124,13 +186,23 @@ export default function WeekScreen() {
     ? buildDays(
         range.start,
         range.count,
-        new Date(),
+        now,
         profile.weeklyRestDay,
         weekQuery.data ?? [],
         timeOff,
         leaveQuery.data ?? [],
+        timeZone,
       )
     : [];
+
+  // The plan under the month grid: the day she tapped, else today when it is on show.
+  const selectedDay =
+    days.find((d) => toIsoDate(d.date) === selected) ?? days.find((d) => d.isToday) ?? null;
+
+  const loading =
+    profileQuery.isLoading ||
+    weekQuery.isLoading ||
+    (Boolean(paydayInterval) && cutoffQuery.isLoading);
 
   return (
     <ScrollView
@@ -138,67 +210,53 @@ export default function WeekScreen() {
       contentContainerStyle={styles.content}
       refreshControl={pull.control}
     >
-      <Text style={styles.header}>{t("tabs.week")}</Text>
-      <Text style={styles.sub}>{t("week.angShiftMoAngRest")}</Text>
-
-      <View style={styles.toggle} accessibilityRole="tablist">
-        {/* Mode values, not words: each is shown through t() below. */}
-        {/* eslint-disable-next-line i18next/no-literal-string */}
-        {(["week", "month"] as const).map((m) => (
-          <Pressable
-            key={m}
-            onPress={() => setMode(m)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: mode === m }}
-            style={[styles.toggleItem, mode === m && styles.toggleActive]}
-          >
-            <Text style={[styles.toggleText, mode === m && styles.toggleTextActive]}>
-              {m === "week" ? t("week.linggo") : t("week.buwan")}
+      <Card style={styles.controls}>
+        <SegmentedSwitch<Mode>
+          testID="week-view-switch"
+          accessibilityLabel={t("week.viewLabel")}
+          value={mode}
+          onChange={setMode}
+          options={[
+            { key: "week", label: t("week.linggo"), testID: "week-view-week" },
+            { key: "month", label: t("week.buwan"), testID: "week-view-month" },
+          ]}
+        />
+        <View style={styles.nav}>
+          <NavButton
+            testID="week-prev"
+            icon="chevron-back"
+            label={mode === "week" ? t("week.nakaraangLinggo") : t("week.nakaraangBuwan")}
+            onPress={() => step(-1)}
+          />
+          <View style={styles.navCenter}>
+            <Text style={styles.navLabel}>
+              {mode === "week"
+                ? rangeLabel(range.start, 7)
+                : t("dates.monthYear", { month: monthNames()[month.month], year: month.year })}
             </Text>
-          </Pressable>
-        ))}
-      </View>
-
-      <View style={styles.nav}>
-        <Pressable
-          onPress={() => step(-1)}
-          accessibilityRole="button"
-          accessibilityLabel={
-            mode === "week" ? t("week.nakaraangLinggo") : t("week.nakaraangBuwan")
-          }
-          style={styles.navButton}
-        >
-          <Ionicons name="chevron-back" size={22} color={colors.pineTeal} />
-        </Pressable>
-        <View style={styles.navCenter}>
-          <Text style={styles.navLabel}>
-            {mode === "week"
-              ? rangeLabel(weekStart, 7)
-              : t("dates.monthYear", { month: monthNames()[month.month], year: month.year })}
-          </Text>
-          {!showingNow ? (
-            <Pressable
-              hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
-              onPress={goToday}
-              accessibilityRole="button"
-            >
-              <Text style={styles.navToday}>{t("week.bumalikSaNgayon")}</Text>
-            </Pressable>
-          ) : null}
+            {!showingNow ? (
+              <PressFeedback
+                testID="week-back-to-today"
+                hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+                onPress={goToday}
+                accessibilityRole="button"
+                {...backRing.handlers}
+                style={backRing.style}
+              >
+                <Text style={styles.navToday}>{t("week.bumalikSaNgayon")}</Text>
+              </PressFeedback>
+            ) : null}
+          </View>
+          <NavButton
+            testID="week-next"
+            icon="chevron-forward"
+            label={mode === "week" ? t("week.susunodNaLinggo") : t("week.susunodNaBuwan")}
+            onPress={() => step(1)}
+          />
         </View>
-        <Pressable
-          onPress={() => step(1)}
-          accessibilityRole="button"
-          accessibilityLabel={
-            mode === "week" ? t("week.susunodNaLinggo") : t("week.susunodNaBuwan")
-          }
-          style={styles.navButton}
-        >
-          <Ionicons name="chevron-forward" size={22} color={colors.pineTeal} />
-        </Pressable>
-      </View>
+      </Card>
 
-      {profileQuery.isLoading || weekQuery.isLoading ? (
+      {loading ? (
         <Skeleton header={false} lines={4} />
       ) : !profile || weekQuery.isError ? (
         <LoadError
@@ -207,274 +265,73 @@ export default function WeekScreen() {
           retrying={profileQuery.isFetching || weekQuery.isFetching}
         />
       ) : mode === "month" ? (
-        <MonthGrid
-          days={days}
-          month={month.month}
-          onOpenDay={(date) => {
-            setWeekStart(date);
-            setMode("week");
-          }}
-        />
+        <>
+          <Card>
+            <MonthGrid
+              days={days}
+              month={month.month}
+              selectedIso={selectedDay ? toIsoDate(selectedDay.date) : null}
+              onSelectDay={(date) => setSelected(toIsoDate(date))}
+            />
+          </Card>
+          {selectedDay ? (
+            <Card style={styles.dayCard}>
+              <View style={styles.clip}>
+                <DayRow
+                  first
+                  day={selectedDay}
+                  shiftLine={shiftLine}
+                  myUserId={profile.userId}
+                  timeZone={timeZone}
+                  onOpenTask={(task) => setOpenTask(task)}
+                />
+              </View>
+            </Card>
+          ) : null}
+        </>
       ) : (
-        days.map((day) => (
-          <View
-            key={day.date.toISOString()}
-            style={[styles.day, day.isRestDay && styles.restDay]}
-            accessibilityLabel={`${day.label}${day.isRestDay ? t("week.restDay") : ""}`}
-          >
-            <View style={styles.dayHead}>
-              <Text style={styles.dayLabel}>{day.label}</Text>
-              {day.isToday ? <Text style={styles.todayTag}>{t("week.ngayon")}</Text> : null}
-            </View>
-            <Text style={day.isRestDay ? styles.restLine : styles.shiftLine}>
-              {day.isRestDay ? t("week.restDayMoPahinga") : shiftLine}
-            </Text>
-            {day.leave.map((l) => (
-              <Text key={l.id} style={l.status === "approved" ? styles.offLine : styles.offPending}>
-                {l.status === "approved" ? t("week.nakaLeave") : t("week.hinilingNaLeave")} ·{" "}
-                {t(LEAVE_LABEL[l.kind])}
-                {l.status === "pending" ? t("week.naghihintayPa") : ""}
-              </Text>
+        <Card style={styles.dayCard}>
+          <View style={styles.clip}>
+            {days.map((day, i) => (
+              <DayRow
+                key={day.date.toISOString()}
+                first={i === 0}
+                day={day}
+                shiftLine={shiftLine}
+                myUserId={profile.userId}
+                timeZone={timeZone}
+                onOpenTask={(task) => setOpenTask(task)}
+              />
             ))}
-            {day.timeOff.map((o) => (
-              <Text key={o.id} style={o.status === "approved" ? styles.offLine : styles.offPending}>
-                {o.status === "approved" ? t("week.dayOff") : t("week.hinilingNaDayOff")} ·{" "}
-                {formatShiftTime(o.startTime)} – {formatShiftTime(o.endTime)}
-                {o.status === "pending" ? t("week.naghihintayPa") : ""}
-              </Text>
-            ))}
-            {day.tickets.length === 0 ? (
-              day.isRestDay ? null : (
-                <Text style={styles.none}>
-                  {day.isPast ? t("week.walangNakaSchedule") : t("week.walaPangNakaSchedule")}
-                </Text>
-              )
-            ) : (
-              day.tickets.map((task) => (
-                <WeekRow key={task.id} task={task} myUserId={profile.userId} />
-              ))
-            )}
           </View>
-        ))
+        </Card>
       )}
+      <TaskSheetView
+        visible={openTask !== null}
+        onClose={() => setOpenTask(null)}
+        timeLabel={openTask ? taskSheetLabel(openTask.scheduledStart) : ""}
+        title={openTask?.title ?? ""}
+        steps={[]}
+        testID="week-task-sheet"
+      />
     </ScrollView>
   );
 }
 
-function WeekRow({ task, myUserId }: { task: WeekTask; myUserId: string }) {
-  const t = useT();
-  const cancelled = task.status === "cancelled";
-  // Done and cancelled both read as settled: muted and struck through.
-  const done = task.status === "done" || cancelled;
-  const from =
-    task.createdById === myUserId
-      ? "Ikaw"
-      : task.createdByName
-        ? t("week.mulaKay", { createdByName: task.createdByName })
-        : null;
-  return (
-    <View style={styles.row}>
-      <Text style={styles.rowTime}>{formatClockTime(task.scheduledStart)}</Text>
-      <View style={styles.rowBody}>
-        <View style={styles.titleLine}>
-          {task.status === "done" ? (
-            <Ionicons
-              name="checkmark-circle"
-              size={16}
-              color={colors.pineTeal}
-              accessibilityLabel={t("week.taposNa")}
-            />
-          ) : null}
-          <Text style={[styles.rowTitle, done && styles.rowDone]}>{task.title}</Text>
-        </View>
-        {task.appointmentTitle ? (
-          <Text style={styles.rowMeta}>
-            {t("week.forAppointment", { title: task.appointmentTitle })}
-          </Text>
-        ) : null}
-        {from ? <Text style={styles.rowMeta}>{from}</Text> : null}
-        <View style={styles.tags}>
-          {task.moved ? <Text style={styles.tagMoved}>{t("week.inilipat")}</Text> : null}
-          {task.waiting ? <Text style={styles.tagWaiting}>{t("week.pagBukasNgBoard")}</Text> : null}
-          {task.status === "blocked" ? (
-            <Text style={styles.tagWaiting}>{t("week.nakaHold")}</Text>
-          ) : null}
-          {cancelled ? <Text style={styles.tagWaiting}>{t("week.kinanselaNgManager")}</Text> : null}
-        </View>
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.sand,
-  },
+  screen: { flex: 1, backgroundColor: colors.sand },
   content: {
-    padding: 16,
-    gap: 12,
+    paddingHorizontal: space.screenSide,
+    paddingVertical: space.cardGap,
+    gap: space.cardGap,
   },
-  header: {
-    fontFamily: fonts.displayBold,
-    fontSize: 22,
-    color: colors.ink,
-  },
-  sub: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.mutedInk,
-  },
-  day: {
-    borderRadius: 24,
-    padding: 16,
-    backgroundColor: colors.cardCream,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: 6,
-  },
-  restDay: {
-    backgroundColor: colors.terracottaWash,
-    borderColor: colors.terracottaWash,
-  },
-  dayHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  dayLabel: {
-    fontFamily: fonts.display,
-    fontSize: 17,
-    color: colors.ink,
-  },
-  todayTag: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.pineTeal,
-  },
-  shiftLine: {
-    fontSize: 13,
-    color: colors.mutedInk,
-  },
-  offLine: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.terracottaInk,
-  },
-  offPending: {
-    fontSize: 13,
-    color: colors.mutedInk,
-  },
-  toggle: {
-    flexDirection: "row",
-    alignSelf: "flex-start",
-    padding: 4,
-    borderRadius: 14,
-    backgroundColor: colors.cardCream,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  toggleItem: {
-    minHeight: 48,
-    paddingHorizontal: 18,
-    borderRadius: 10,
-    justifyContent: "center",
-  },
-  toggleActive: {
-    backgroundColor: colors.pineTeal,
-  },
-  toggleText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.mutedInk,
-  },
-  toggleTextActive: {
-    color: colors.cardCream,
-  },
-  nav: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  navButton: {
-    width: 48,
-    height: 48,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  navCenter: {
-    flex: 1,
-    alignItems: "center",
-    gap: 2,
-  },
-  navLabel: {
-    fontFamily: fonts.display,
-    fontSize: 17,
-    color: colors.ink,
-  },
-  navToday: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.pineTeal,
-    paddingVertical: 4,
-  },
-  restLine: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.terracottaInk,
-  },
-  none: {
-    fontSize: 13,
-    color: colors.mutedInk,
-  },
-  row: {
-    flexDirection: "row",
-    gap: 12,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  rowTime: {
-    width: 68,
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.ink,
-  },
-  rowBody: {
-    flex: 1,
-    gap: 2,
-  },
-  titleLine: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  rowTitle: {
-    flexShrink: 1,
-    fontSize: 15,
-    color: colors.ink,
-  },
-  rowDone: {
-    color: colors.mutedInk,
-    textDecorationLine: "line-through",
-  },
-  rowMeta: {
-    fontSize: 13,
-    color: colors.mutedInk,
-  },
-  tags: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
-  },
-  tagMoved: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.terracottaInk,
-  },
-  tagWaiting: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.mutedInk,
-  },
+  controls: { gap: 4 },
+  nav: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  navButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  navCenter: { flex: 1, alignItems: "center", gap: 2 },
+  navLabel: { ...type.cardTitle, color: colors.ink, textAlign: "center" },
+  navToday: { ...type.chip, color: colors.headerGreen, paddingVertical: 4 },
+  dayCard: { padding: 0 },
+  /** Clips the first and last row to the card's rounded corners. */
+  clip: { borderRadius: radii.card - 1, overflow: "hidden" },
 });

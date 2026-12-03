@@ -1,40 +1,66 @@
-import type { ReactNode } from "react";
-import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { useEffect, type ComponentProps, type ReactNode } from "react";
+import {
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Redirect, Tabs, usePathname } from "expo-router";
+import { setStatusBarStyle } from "expo-status-bar";
 import { useQuery } from "@tanstack/react-query";
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useT } from "@/lib/i18n/locale-context";
+import type { MessageKey } from "@/lib/i18n/instance";
 import { featureOpen } from "@/lib/plan";
-import { colors } from "@/lib/theme";
+import { pillMetrics, tabLook, type TabRoute } from "@/lib/tab-look";
+import { colors, type } from "@/lib/theme";
 import { useSession } from "@/lib/session-context";
 import { getMyEmployments } from "@/services/api/employment";
 import { useAccountKind } from "@/hooks/use-account-kind";
 import { useHouseholdPlan } from "@/hooks/use-household-plan";
+import { TabIcon } from "@/components/features/shell/tab-icon";
 import { StartupWait } from "@/components/ui/startup-wait";
 import { Text } from "@/components/ui/text";
 
+type TabButtonProps = { children?: ReactNode; style?: StyleProp<ViewStyle>; testID?: string };
+
+/** The five tabs, in their fixed order: outline icon and title key (reference page 8). */
+const TABS: Record<TabRoute, { icon: ComponentProps<typeof Ionicons>["name"]; title: MessageKey }> =
+  {
+    today: { icon: "checkmark-circle-outline", title: "tabs.today" },
+    week: { icon: "calendar-outline", title: "tabs.week" },
+    pantry: { icon: "cube-outline", title: "tabs.pantry" },
+    pay: { icon: "wallet-outline", title: "tabs.pay" },
+    record: { icon: "document-text-outline", title: "tabs.record" },
+  };
+
 /**
  * A tab she can see but not open: no household means no board, pantry, week
- * or pay to show. Greyed rather than hidden, so the app still reads as the
- * one she knows, waiting for her next household.
+ * or pay to show. Drawn in the locked grey (the icon and label already carry
+ * it) rather than hidden, so the app still reads as the one she knows,
+ * waiting for her next household.
  */
 function LockedTab({
   children,
   style,
   label,
   reason,
+  testID,
 }: {
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
   label: string;
   /** Why it's closed, read after the tab's name. */
   reason: string;
+  testID?: string;
 }) {
   return (
     <View
+      testID={testID}
       style={[style, styles.locked]}
       accessible
       accessibilityLabel={`${label}, ${reason}`}
@@ -46,23 +72,30 @@ function LockedTab({
 }
 
 /**
- * Main bottom tab navigator (roadmap Story 5, step 2-3): Today, Pantry, My
- * Pay, themed to the Pine-Teal / Sand brand tokens. Also re-checks the
- * session directly (not just at app/index.tsx) so deep-linking straight into
- * an (app) route can't bypass the auth gate.
+ * Main bottom tab navigator: Today, My week, Pantry, My pay, My record, drawn
+ * as the member reference shows (outline icons, Sage pill on the active tab,
+ * white bar with a thin top line). Also re-checks the session directly (not
+ * just at app/index.tsx) so deep-linking straight into an (app) route can't
+ * bypass the auth gate.
  *
  * Between households (her employment ended and she hasn't joined a new one,
  * ../LINARA/KNOWN_GAPS.md O4) only My Record opens: she can read and download
  * her history and join a new household with an invite code from there. The
- * other tabs stay visible, greyed out.
+ * other tabs stay visible, in the locked grey and not pressable. Her privacy
+ * screen stays reachable too.
+ *
+ * Pantry off her household's plan stays pressable in the locked grey and
+ * opens the "not on the plan" screen (app/(app)/pantry.tsx).
+ *
+ * The screens draw their own green header under the status bar, so the scene
+ * has no top inset here.
  *
  * A manager who lands here (a deep link, a stale route) goes to their
  * dashboard instead.
  */
 export default function AppTabsLayout() {
-  // Android draws apps edge to edge, under the status bar; with the header
-  // hidden, nothing else keeps the screens' tops clear of it.
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const t = useT();
   const { session, isLoading } = useSession();
   const pathname = usePathname();
@@ -75,6 +108,10 @@ export default function AppTabsLayout() {
     refetchInterval: 5 * 60_000,
   });
   const householdPlanQuery = useHouseholdPlan();
+
+  // The green headers turn the status bar's icons light; whatever she goes to
+  // next (the manager's page) starts from dark again.
+  useEffect(() => () => setStatusBarStyle("dark"), []);
 
   if (isLoading || (session && (employmentsQuery.isLoading || kindQuery.isLoading))) {
     return <StartupWait />;
@@ -95,27 +132,62 @@ export default function AppTabsLayout() {
   const employed =
     employmentsQuery.isError || (employmentsQuery.data ?? []).some((e) => e.status === "ACTIVE");
 
-  if (!employed && pathname !== "/record") {
+  if (!employed && pathname !== "/record" && pathname !== "/privacy") {
     return <Redirect href="/(app)/record" />;
   }
 
-  // Her household's plan can leave Pantry closed (lib/plan.ts); a deep link
-  // there lands on Today instead.
-  const pantryOpen = featureOpen("pantry", householdPlanQuery.data);
-  if (employed && !pantryOpen && pathname === "/pantry") {
-    return <Redirect href="/(app)/today" />;
-  }
+  // Her household's plan can leave Pantry closed (lib/plan.ts). Open while the
+  // plan is not known. The tab stays pressable either way: Pantry itself shows
+  // the "not on the plan" screen.
+  const pantryOnPlan = featureOpen("pantry", householdPlanQuery.data);
 
-  const lockedButton = (label: string) =>
-    employed
-      ? {}
-      : {
-          tabBarButton: (props: { children?: ReactNode; style?: StyleProp<ViewStyle> }) => (
-            <LockedTab style={props.style} label={label} reason={t("tabLock.noHousehold")}>
-              {props.children}
-            </LockedTab>
-          ),
-        };
+  const pill = pillMetrics(width);
+
+  const tabOptions = (route: TabRoute) => {
+    const look = (active: boolean) =>
+      tabLook({ route, active, pantryOnPlan, hasHousehold: employed });
+    const idle = look(false);
+    const label = t(TABS[route].title);
+    const reason = idle.a11yKey ? t(idle.a11yKey) : null;
+    return {
+      title: label,
+      tabBarButtonTestID: `tab-${route}`,
+      tabBarIconStyle: { width: pill.width, height: pill.height },
+      tabBarIcon: ({ focused }: { focused: boolean }) => (
+        <TabIcon name={TABS[route].icon} look={look(focused)} />
+      ),
+      // Five labels share the bar, so they grow with her font setting only up
+      // to 1.15x: at 1.3x "Linggo ko" and "Record ko" were cut off.
+      tabBarLabel: ({ focused, children }: { focused: boolean; children: string }) => {
+        const now = look(focused);
+        return (
+          <Text
+            style={[now.pill ? type.navLabelActive : type.navLabel, { color: now.color }]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.15}
+          >
+            {children}
+          </Text>
+        );
+      },
+      ...(idle.pressable
+        ? reason
+          ? { tabBarAccessibilityLabel: `${label}, ${reason}` }
+          : {}
+        : {
+            tabBarButton: (props: TabButtonProps) => (
+              <LockedTab
+                style={props.style}
+                testID={`tab-${route}`}
+                label={label}
+                reason={reason ?? ""}
+              >
+                {props.children}
+              </LockedTab>
+            ),
+          }),
+    };
+  };
 
   return (
     <Tabs
@@ -125,95 +197,30 @@ export default function AppTabsLayout() {
       backBehavior={employed ? "firstRoute" : "none"}
       screenOptions={{
         headerShown: false,
-        sceneStyle: { paddingTop: insets.top, backgroundColor: colors.sand },
-        tabBarActiveTintColor: colors.pineTeal,
-        tabBarInactiveTintColor: colors.mutedInk,
+        sceneStyle: { backgroundColor: colors.sand },
         tabBarStyle: {
           backgroundColor: colors.cardCream,
-          borderTopColor: colors.border,
+          borderTopColor: colors.neutralTint,
+          borderTopWidth: 1,
+          height: pill.height + 28 + insets.bottom,
         },
-        // DESIGN.md's smallest size; the navigator's default label is smaller.
-        // Five labels share the bar, so they grow with her font setting only
-        // up to 1.15x: at 1.3x "Linggo ko" and "Record ko" were cut off.
-        tabBarLabel: ({ color, children }) => (
-          <Text style={[styles.tabLabel, { color }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
-            {children}
-          </Text>
-        ),
       }}
     >
-      <Tabs.Screen
-        name="today"
-        options={{
-          title: t("tabs.today"),
-          tabBarButtonTestID: "tab-today",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="checkmark-circle" size={size} color={color} />
-          ),
-          ...lockedButton(t("tabs.today")),
-        }}
-      />
-      <Tabs.Screen
-        name="week"
-        options={{
-          title: t("tabs.week"),
-          tabBarButtonTestID: "tab-week",
-          tabBarIcon: ({ color, size }) => <Ionicons name="calendar" size={size} color={color} />,
-          ...lockedButton(t("tabs.week")),
-        }}
-      />
-      <Tabs.Screen
-        name="pantry"
-        options={{
-          title: t("tabs.pantry"),
-          tabBarButtonTestID: "tab-pantry",
-          tabBarIcon: ({ color, size }) => <Ionicons name="basket" size={size} color={color} />,
-          ...(employed && !pantryOpen
-            ? {
-                tabBarButton: (props: { children?: ReactNode; style?: StyleProp<ViewStyle> }) => (
-                  <LockedTab
-                    style={props.style}
-                    label={t("tabs.pantry")}
-                    reason={t("plan.tabClosed")}
-                  >
-                    {props.children}
-                  </LockedTab>
-                ),
-              }
-            : lockedButton(t("tabs.pantry"))),
-        }}
-      />
-      <Tabs.Screen
-        name="pay"
-        options={{
-          title: t("tabs.pay"),
-          tabBarButtonTestID: "tab-pay",
-          tabBarIcon: ({ color, size }) => <Ionicons name="card" size={size} color={color} />,
-          ...lockedButton(t("tabs.pay")),
-        }}
-      />
-      <Tabs.Screen
-        name="record"
-        options={{
-          title: t("tabs.record"),
-          tabBarButtonTestID: "tab-record",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="document-text" size={size} color={color} />
-          ),
-        }}
-      />
+      <Tabs.Screen name="today" options={tabOptions("today")} />
+      <Tabs.Screen name="week" options={tabOptions("week")} />
+      <Tabs.Screen name="pantry" options={tabOptions("pantry")} />
+      <Tabs.Screen name="pay" options={tabOptions("pay")} />
+      <Tabs.Screen name="record" options={tabOptions("record")} />
+      {/* Opened from the account sheet; not a tab. */}
+      <Tabs.Screen name="privacy" options={{ href: null }} />
     </Tabs>
   );
 }
 
 const styles = StyleSheet.create({
-  tabLabel: {
-    fontSize: 13,
-  },
   locked: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    opacity: 0.35,
   },
 });

@@ -9,16 +9,13 @@
     "pay": "給料",
     "record": "記録"
   },
-  "header": {
-    "pantry": "食品庫と買い出し"
-  },
+  "header": {},
   "common": {
     "back": "戻る",
     "sendToManager": "雇い主に送る",
     "email": "メールアドレス",
     "emailPlaceholder": "例：rosa@gmail.com",
     "password": "パスワード",
-    "haveAccount": "アカウントをお持ちですか？ログイン",
     "backToSignIn": "ログインに戻る",
     "tryAgain": "もう一度試す",
     "walaPangNapipili": "まだ選んでいません",
@@ -36,7 +33,28 @@
     "failed": "ログアウトできませんでした。"
   },
   "plan": {
-    "tabClosed": "今はこの家庭では使えません。"
+    "tabNotOnPlan": "この家庭のプランに含まれていません"
+  },
+  "shell": {
+    "livingIn": "住み込み",
+    "livingOut": "通い",
+    "noHousehold": "まだ家庭がありません",
+    "accountTitle": "アカウント",
+    "accountOpen": "アカウント：{name}",
+    "tipLabel": "{title}について",
+    "switchTitle": "あなたの家庭",
+    "switchLabel": "{name}。家庭を切り替える",
+    "languageRow": "言語",
+    "privacyRow": "プライバシーポリシーと利用規約",
+    "pantryLockedHeading": "食品庫と買い出し",
+    "pantryLockedLine": "この家庭のプランにはまだ含まれていません。",
+    "pantryLockedBoxTitle": "雇い主がオンにできます",
+    "pantryLockedBoxBody": "プランを変えられるのは雇い主だけです。食品庫を使いたいときは、雇い主に伝えてください。",
+    "tipPantry": "家にある在庫と買い物リスト。",
+    "tipPay": "給料の受け取り先、たまった休みの時間、休暇。",
+    "accentWeek": "今週",
+    "accentPay": "給料",
+    "accentRecord": "記録"
   },
   "manager": {
     "canTReachYourDashboard": "ダッシュボードを開けません",
@@ -68,7 +86,6 @@
     "done": "完了",
     "doing": "作業中",
     "onHold": "保留中",
-    "toDo": "これから",
     "cancelled": "取り消し"
   },
   "requestError": {

@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
-import { colors, fonts } from "@/lib/theme";
+import { colors, fonts, type } from "@/lib/theme";
+import { Card } from "@/components/ui/card";
 import { parseAmount } from "@/lib/money";
 import { Text, TextInput } from "@/components/ui/text";
 import { useBackToClose } from "@/hooks/use-back-to-close";
@@ -24,10 +25,13 @@ export function BudgetBar({
   spent,
   budget,
   onChangeBudget,
+  flat,
 }: {
   spent: number;
   budget: number;
   onChangeBudget?: (n: number) => void;
+  /** Inside a card that already has a title: no card and no label of its own. */
+  flat?: boolean;
 }) {
   const t = useT();
   const [editing, setEditing] = useState(false);
@@ -52,7 +56,8 @@ export function BudgetBar({
   };
 
   return (
-    <View style={styles.card}>
+    <Wrap flat={flat}>
+      {flat ? null : <Text style={styles.label}>{t("pantry.budgetTitle").toUpperCase()}</Text>}
       <View style={styles.headerRow}>
         <View style={styles.figureRow}>
           <Text style={styles.spent}>{fmtPeso(spent)}</Text>
@@ -88,17 +93,19 @@ export function BudgetBar({
       <View style={styles.track}>
         <View style={[styles.fill, over && styles.fillOver, { width: `${pct}%` }]} />
       </View>
-    </View>
+    </Wrap>
   );
 }
 
+function Wrap({ flat, children }: { flat?: boolean; children: ReactNode }) {
+  return flat ? <View>{children}</View> : <Card testID="pantry-budget-card">{children}</Card>;
+}
+
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: 16,
-    padding: 14,
-    backgroundColor: colors.cardCream,
-    borderWidth: 1,
-    borderColor: colors.border,
+  label: {
+    ...type.cardLabel,
+    color: colors.mutedInk,
+    marginBottom: 4,
   },
   headerRow: {
     flexDirection: "row",
@@ -129,26 +136,26 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   remaining: {
-    fontSize: 13,
-    fontWeight: "700",
+    ...type.item,
     color: colors.mutedInk,
   },
   remainingOver: {
-    color: colors.statusLateInk,
+    color: colors.apricotDeep,
   },
   track: {
     marginTop: 10,
     height: 6,
     borderRadius: 999,
-    backgroundColor: colors.border,
+    backgroundColor: colors.neutralTint,
     overflow: "hidden",
   },
+  // Flat single-hue fills: header green on the neutral track, apricot when over.
   fill: {
     height: "100%",
     borderRadius: 999,
-    backgroundColor: colors.pineTeal,
+    backgroundColor: colors.headerGreen,
   },
   fillOver: {
-    backgroundColor: colors.statusLate,
+    backgroundColor: colors.apricot,
   },
 });

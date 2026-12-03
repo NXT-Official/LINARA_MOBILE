@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
-import { colors } from "@/lib/theme";
+import { colors, type } from "@/lib/theme";
 import {
   MAX_PRICE_TEXT,
   formatPriceInput,
@@ -13,6 +13,7 @@ import {
 import type { GroceryItemRow } from "@/services/api/grocery";
 
 import { ItemForm, type ItemFormValues } from "./item-form";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Text, TextInput } from "@/components/ui/text";
 import { useBackToClose } from "@/hooks/use-back-to-close";
 import { editFormIsShown } from "@/lib/form-open";
@@ -96,7 +97,7 @@ function CostField({
  */
 export function PalengkeChecklist({
   items,
-  emptyText,
+  empty,
   canEdit,
   savingId,
   onToggle,
@@ -106,7 +107,7 @@ export function PalengkeChecklist({
 }: {
   items: GroceryItemRow[];
   /** Shown when nothing matches, e.g. while searching. */
-  emptyText?: string;
+  empty?: { heading: string; accent?: string; lines: string[]; testID?: string };
   /** She keeps the pantry, so can fix and remove lines, not just tick them. */
   canEdit: boolean;
   /** The item whose edit is saving, so its form can say so. */
@@ -126,11 +127,12 @@ export function PalengkeChecklist({
   );
 
   if (items.length === 0) {
-    return (
-      <View style={styles.emptyCard}>
-        <Text style={styles.emptyText}>{emptyText ?? t("pantry.walangLamanAngPalengkeList")}</Text>
-      </View>
-    );
+    const e = empty ?? {
+      heading: t("pantry.emptyMarketHeading"),
+      accent: t("pantry.emptyMarketAccent"),
+      lines: [t("pantry.walangLamanAngPalengkeList")],
+    };
+    return <EmptyState testID={e.testID} heading={e.heading} accent={e.accent} lines={e.lines} />;
   }
 
   const confirmRemove = (item: GroceryItemRow) =>
@@ -146,7 +148,7 @@ export function PalengkeChecklist({
 
   return (
     <View style={styles.list}>
-      {items.map((item) =>
+      {items.map((item, index) =>
         editingId === item.id ? (
           <ItemForm
             key={item.id}
@@ -158,7 +160,7 @@ export function PalengkeChecklist({
             onCancel={() => setEditingId(null)}
           />
         ) : (
-          <View key={item.id} style={styles.row}>
+          <View key={item.id} style={[styles.row, index > 0 && styles.divider]}>
             <Pressable
               hitSlop={11}
               onPress={() => onToggle(item)}
@@ -210,30 +212,16 @@ export function PalengkeChecklist({
 }
 
 const styles = StyleSheet.create({
-  list: {
-    gap: 8,
-  },
-  emptyCard: {
-    borderRadius: 16,
-    padding: 16,
-    backgroundColor: colors.cardCream,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: "center",
-  },
-  emptyText: {
-    fontSize: 13,
-    color: colors.mutedInk,
+  // Rows sit in the section's one white card, with thin dividers between.
+  list: {},
+  divider: {
+    borderTopWidth: 1,
+    borderTopColor: colors.neutralTint,
   },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.cardCream,
-    paddingHorizontal: 12,
     paddingVertical: 10,
   },
   checkbox: {
@@ -253,8 +241,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   itemName: {
-    fontSize: 14,
-    fontWeight: "600",
+    ...type.item,
     color: colors.ink,
   },
   itemNameBought: {
@@ -262,8 +249,7 @@ const styles = StyleSheet.create({
     textDecorationLine: "line-through",
   },
   itemQty: {
-    marginTop: 1,
-    fontSize: 13,
+    ...type.small,
     color: colors.mutedInk,
   },
   iconButton: {

@@ -1,7 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
-import { colors, placeholderColor } from "@/lib/theme";
+import { colors, placeholderColor, type } from "@/lib/theme";
 import { Text, TextInput } from "@/components/ui/text";
 import { useT } from "@/lib/i18n/locale-context";
 import type { MessageKey } from "@/lib/i18n/instance";
@@ -114,20 +114,17 @@ const styles = StyleSheet.create({
   },
   chip: {
     borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.cardCream,
+    backgroundColor: colors.greyChip,
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
   chipOn: {
-    borderColor: colors.pineTeal,
-    backgroundColor: colors.pineTeal,
+    backgroundColor: colors.headerGreen,
   },
   chipText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.ink,
+    ...type.chip,
+    fontSize: 12,
+    color: colors.mutedInk,
   },
   chipTextOn: {
     color: colors.cardCream,

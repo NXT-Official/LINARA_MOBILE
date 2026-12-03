@@ -24,9 +24,11 @@ tags:
     id: "payout-form"
 - assertVisible:
     id: "payout-card"
-- assertNotVisible: "Sariling tala.*"
+- assertNotVisible:
+    id: "notes-card"
 # Back with nothing open is the ordinary Back: Today.
 - pressKey: back
 - extendedWaitUntil:
-    visible: "Sariling tala.*"
+    visible:
+      id: "notes-card"
     timeout: 10000

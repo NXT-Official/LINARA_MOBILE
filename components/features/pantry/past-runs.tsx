@@ -1,6 +1,7 @@
 import { StyleSheet, View } from "react-native";
 
-import { colors } from "@/lib/theme";
+import { colors, type } from "@/lib/theme";
+import { Card } from "@/components/ui/card";
 import { formatPeso } from "@/lib/format";
 import type { GroceryRun } from "@/services/api/grocery";
 import { Text } from "@/components/ui/text";
@@ -13,9 +14,9 @@ const closedOn = (iso: string) =>
 export function PastRuns({ runs, spent }: { runs: GroceryRun[]; spent: Record<string, number> }) {
   if (runs.length === 0) return null;
   return (
-    <View style={styles.card}>
-      {runs.map((r) => (
-        <View key={r.id} style={styles.row}>
+    <Card testID="pantry-past-runs">
+      {runs.map((r, index) => (
+        <View key={r.id} style={[styles.row, index > 0 && styles.divider]}>
           <View style={styles.text}>
             <Text style={styles.title} numberOfLines={1}>
               {r.title}
@@ -35,41 +36,34 @@ export function PastRuns({ runs, spent }: { runs: GroceryRun[]; spent: Record<st
           </Text>
         </View>
       ))}
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 4,
-    backgroundColor: colors.cardCream,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
     paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
+  },
+  divider: {
+    borderTopWidth: 1,
+    borderTopColor: colors.neutralTint,
   },
   text: {
     flex: 1,
   },
   title: {
-    fontSize: 15,
+    ...type.item,
     color: colors.ink,
   },
   sub: {
-    fontSize: 13,
+    ...type.small,
     color: colors.mutedInk,
   },
   amount: {
-    fontSize: 13,
-    fontWeight: "700",
+    ...type.item,
     color: colors.mutedInk,
   },
 });

@@ -2,11 +2,15 @@ import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
-import { colors } from "@/lib/theme";
-import { CATEGORY_KEY, rowActions, STOCK_KEY, stockState, unitFor } from "@/lib/pantry";
-import type { PantryItemRow } from "@/services/api/pantry";
+import { colors, fonts, type } from "@/lib/theme";
+import { CATEGORY_KEY, rowActions, stockState, unitFor } from "@/lib/pantry";
+import { groupByShelf, isRunningLow, minimumLine } from "@/lib/pantry-row";
+import { PANTRY_CATEGORIES, type PantryItemRow } from "@/services/api/pantry";
 
 import { ItemForm, type ItemFormValues } from "./item-form";
+import { Card } from "@/components/ui/card";
+import { Chip } from "@/components/ui/chip";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Text } from "@/components/ui/text";
 import { useBackToClose } from "@/hooks/use-back-to-close";
 import { editFormIsShown } from "@/lib/form-open";
@@ -25,7 +29,7 @@ import { useT } from "@/lib/i18n/locale-context";
  */
 export function PantryStockList({
   items,
-  emptyText,
+  empty,
   canManage,
   listedIds,
   savingId,
@@ -35,7 +39,8 @@ export function PantryStockList({
   onMarkOut,
 }: {
   items: PantryItemRow[];
-  emptyText?: string;
+  /** The empty state's words; the list says "empty" itself when this is left out. */
+  empty?: { heading: string; accent?: string; lines: string[]; testID?: string };
   /** She keeps the pantry: counts, edits, listing. Otherwise only "Ubos na". */
   canManage: boolean;
   /** Pantry items already waiting on the palengke list. */
@@ -56,166 +61,203 @@ export function PantryStockList({
   );
 
   if (items.length === 0) {
+    const e = empty ?? {
+      heading: t("pantry.emptyPantryHeading"),
+      accent: t("pantry.emptyPantryAccent"),
+      lines: [t("pantry.walangLamanSaPantryList")],
+    };
     return (
-      <View style={styles.emptyCard}>
-        <Text style={styles.emptyText}>{emptyText ?? t("pantry.walangLamanSaPantryList")}</Text>
-      </View>
+      <Card testID={e.testID}>
+        <EmptyState heading={e.heading} accent={e.accent} lines={e.lines} />
+      </Card>
     );
   }
 
+  // One white card per shelf, once there is more than one; a lone shelf needs no heading.
+  const groups = groupByShelf(items, PANTRY_CATEGORIES);
   return (
-    <View style={styles.card}>
-      {items.map((item, index) => {
-        if (editingId === item.id) {
-          return (
-            <View key={item.id} style={[styles.editWrap, index > 0 && styles.divider]}>
-              <ItemForm
-                kind="pantry"
-                initial={item}
-                submitLabel="I-save"
-                saving={savingId === item.id}
-                onSubmit={(values) => onEdit(item, values, () => setEditingId(null))}
-                onCancel={() => setEditingId(null)}
-              />
-            </View>
-          );
-        }
-        const state = stockState(item);
-        const listed = listedIds.has(item.id);
-        const offers = rowActions(state, listed, canManage);
-        const saving = savingId === item.id;
-        return (
-          <View key={item.id} style={[styles.row, index > 0 && styles.divider]}>
-            <View style={styles.rowTop}>
-              <Pressable
-                style={styles.rowMain}
-                disabled={!canManage}
-                onPress={() => setEditingId(item.id)}
-                accessibilityRole={canManage ? "button" : undefined}
-                accessibilityHint={canManage ? t("pantry.ayusinAngItem") : undefined}
+    <View style={styles.groups}>
+      {groups.map((group) => (
+        <Card key={group.category} testID={`pantry-group-${group.category}`}>
+          {groups.length > 1 && (
+            <Text style={styles.groupLabel}>
+              {CATEGORY_KEY[group.category as keyof typeof CATEGORY_KEY]
+                ? t(CATEGORY_KEY[group.category as keyof typeof CATEGORY_KEY]).toUpperCase()
+                : group.category.toUpperCase()}
+            </Text>
+          )}
+          {group.items.map((item, index) => {
+            if (editingId === item.id) {
+              return (
+                <View key={item.id} style={[styles.editWrap, index > 0 && styles.divider]}>
+                  <ItemForm
+                    kind="pantry"
+                    initial={item}
+                    submitLabel="I-save"
+                    saving={savingId === item.id}
+                    onSubmit={(values) => onEdit(item, values, () => setEditingId(null))}
+                    onCancel={() => setEditingId(null)}
+                  />
+                </View>
+              );
+            }
+            const state = stockState(item);
+            const low = state !== "out" && isRunningLow(item.qty, item.par);
+            const minimum = minimumLine(item.par, item.unit);
+            const listed = listedIds.has(item.id);
+            const offers = rowActions(state, listed, canManage);
+            const saving = savingId === item.id;
+            return (
+              <View
+                key={item.id}
+                testID={`pantry-row-${item.id}`}
+                style={[styles.row, index > 0 && styles.divider]}
               >
-                <View style={styles.nameRow}>
-                  <Text style={styles.name}>{item.name}</Text>
-                  {state !== "ok" && (
-                    <View style={[styles.badge, state === "out" && styles.badgeOut]}>
-                      <Text style={styles.badgeText}>{t(STOCK_KEY[state])}</Text>
+                <View style={styles.rowTop}>
+                  <Pressable
+                    style={styles.rowMain}
+                    disabled={!canManage}
+                    onPress={() => setEditingId(item.id)}
+                    accessibilityRole={canManage ? "button" : undefined}
+                    accessibilityHint={canManage ? t("pantry.ayusinAngItem") : undefined}
+                  >
+                    <View style={styles.nameRow}>
+                      <Text style={styles.name}>{item.name}</Text>
+                      {state === "out" ? (
+                        <Chip
+                          testID={`pantry-out-chip-${item.id}`}
+                          label={t("stock.out")}
+                          variant="rose"
+                        />
+                      ) : low ? (
+                        <Chip
+                          testID={`pantry-low-chip-${item.id}`}
+                          label={t("stock.low")}
+                          variant="apricot"
+                        />
+                      ) : null}
                     </View>
+                    {minimum ? (
+                      <Text style={styles.parText}>
+                        {minimum.unit
+                          ? t("pantry.keepAtLeast", { par: minimum.amount, unit: minimum.unit })
+                          : t("pantry.keepAtLeastNoUnit", { par: minimum.amount })}
+                      </Text>
+                    ) : null}
+                  </Pressable>
+                  {canManage ? (
+                    <View style={styles.stepper}>
+                      <Pressable
+                        testID={`pantry-step-minus-${item.id}`}
+                        accessibilityRole="button"
+                        hitSlop={STEP_HIT_SLOP}
+                        onPress={() => onStep(item, -1)}
+                        disabled={item.qty <= 0}
+                        accessibilityState={{ disabled: item.qty <= 0 }}
+                        accessibilityLabel={t("pantry.bawasanAng", { name: item.name })}
+                        style={({ pressed }) => [
+                          styles.stepButton,
+                          item.qty <= 0 && styles.stepDisabled,
+                          pressed && styles.stepPressed,
+                        ]}
+                      >
+                        <Ionicons name="remove" size={16} color={colors.ink} />
+                      </Pressable>
+                      <Text style={styles.qtyText}>
+                        {item.qty}{" "}
+                        <Text style={styles.unitText}>{unitFor(item.qty, item.unit)}</Text>
+                      </Text>
+                      <Pressable
+                        testID={`pantry-step-plus-${item.id}`}
+                        accessibilityRole="button"
+                        hitSlop={STEP_HIT_SLOP}
+                        onPress={() => onStep(item, 1)}
+                        accessibilityLabel={t("pantry.dagdaganAng", { name: item.name })}
+                        style={({ pressed }) => [styles.stepButton, pressed && styles.stepPressed]}
+                      >
+                        <Ionicons name="add" size={16} color={colors.ink} />
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <Text style={styles.qtyText}>
+                      {item.qty} <Text style={styles.unitText}>{unitFor(item.qty, item.unit)}</Text>
+                    </Text>
                   )}
                 </View>
-                <Text style={styles.parText}>
-                  {t("pantry.parLine", {
-                    par: item.par,
-                    unit: unitFor(item.par, item.unit),
-                    category: t(CATEGORY_KEY[item.category]),
-                  })}
-                </Text>
-              </Pressable>
-              {canManage ? (
-                <View style={styles.stepper}>
-                  <Pressable
-                    accessibilityRole="button"
-                    hitSlop={4}
-                    onPress={() => onStep(item, -1)}
-                    disabled={item.qty <= 0}
-                    accessibilityState={{ disabled: item.qty <= 0 }}
-                    accessibilityLabel={t("pantry.bawasanAng", { name: item.name })}
-                    style={[styles.stepButton, item.qty <= 0 && styles.stepDisabled]}
-                  >
-                    <Ionicons name="remove" size={16} color={colors.ink} />
-                  </Pressable>
-                  <Text style={styles.qtyText}>
-                    {item.qty} <Text style={styles.unitText}>{unitFor(item.qty, item.unit)}</Text>
-                  </Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    hitSlop={4}
-                    onPress={() => onStep(item, 1)}
-                    accessibilityLabel={t("pantry.dagdaganAng", { name: item.name })}
-                    style={styles.stepButton}
-                  >
-                    <Ionicons name="add" size={16} color={colors.ink} />
-                  </Pressable>
-                </View>
-              ) : (
-                <Text style={styles.qtyText}>
-                  {item.qty} <Text style={styles.unitText}>{unitFor(item.qty, item.unit)}</Text>
-                </Text>
-              )}
-            </View>
 
-            <View style={styles.actions}>
-              {offers.listedNote && (
-                <Text style={styles.listedText}>{t("pantry.nasaPalengkeListNa")}</Text>
-              )}
-              {offers.list && (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => onList(item)}
-                  disabled={saving}
-                  hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
-                  style={styles.action}
-                  accessibilityLabel={t("pantry.ilagayAngSaPalengkeList", { name: item.name })}
-                >
-                  <Ionicons name="cart-outline" size={15} color={colors.pineTeal} />
-                  <Text style={styles.actionText}>{t("pantry.ilistaSaPalengke")}</Text>
-                </Pressable>
-              )}
-              {offers.markOut && (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => onMarkOut(item, listed)}
-                  disabled={saving}
-                  hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
-                  style={styles.action}
-                  accessibilityLabel={t("pantry.ubosNaAng", { name: item.name })}
-                  accessibilityHint={
-                    listed
-                      ? t("pantry.gagawingZeroAngBilang")
-                      : t("pantry.gagawingZeroAtIlilistaSa")
-                  }
-                >
-                  <Ionicons name="close-circle-outline" size={15} color={colors.terracottaInk} />
-                  <Text style={[styles.actionText, styles.actionOut]}>{t("pantry.ubosNa")}</Text>
-                </Pressable>
-              )}
-            </View>
-          </View>
-        );
-      })}
+                <View style={styles.actions}>
+                  {offers.listedNote && (
+                    <Text style={styles.listedText}>{t("pantry.nasaPalengkeListNa")}</Text>
+                  )}
+                  {offers.list && (
+                    <Pressable
+                      testID={`pantry-add-to-list-${item.id}`}
+                      accessibilityRole="button"
+                      onPress={() => onList(item)}
+                      disabled={saving}
+                      hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
+                      style={styles.action}
+                      accessibilityLabel={t("pantry.ilagayAngSaPalengkeList", { name: item.name })}
+                    >
+                      <Ionicons name="cart-outline" size={15} color={colors.pineTeal} />
+                      <Text style={styles.actionText}>{t("pantry.ilistaSaPalengke")}</Text>
+                    </Pressable>
+                  )}
+                  {offers.markOut && (
+                    <Pressable
+                      testID={`pantry-all-gone-${item.id}`}
+                      accessibilityRole="button"
+                      onPress={() => onMarkOut(item, listed)}
+                      disabled={saving}
+                      hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
+                      style={styles.action}
+                      accessibilityLabel={t("pantry.ubosNaAng", { name: item.name })}
+                      accessibilityHint={
+                        listed
+                          ? t("pantry.gagawingZeroAngBilang")
+                          : t("pantry.gagawingZeroAtIlilistaSa")
+                      }
+                    >
+                      <Ionicons
+                        name="close-circle-outline"
+                        size={15}
+                        color={colors.terracottaInk}
+                      />
+                      <Text style={[styles.actionText, styles.actionOut]}>
+                        {t("pantry.ubosNa")}
+                      </Text>
+                    </Pressable>
+                  )}
+                </View>
+              </View>
+            );
+          })}
+        </Card>
+      ))}
     </View>
   );
 }
 
+// 32 pt pill buttons plus 6 pt each side: a 44 pt target.
+const STEP_HIT_SLOP = { top: 6, bottom: 6, left: 6, right: 6 } as const;
+
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: 20,
-    paddingHorizontal: 14,
-    backgroundColor: colors.cardCream,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  emptyCard: {
-    borderRadius: 16,
-    padding: 16,
-    backgroundColor: colors.cardCream,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: "center",
-  },
-  emptyText: {
-    fontSize: 13,
+  groups: { gap: 8 },
+  groupLabel: {
+    ...type.cardLabel,
     color: colors.mutedInk,
+    paddingBottom: 4,
   },
   divider: {
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: colors.neutralTint,
   },
   editWrap: {
     paddingVertical: 10,
   },
   row: {
-    paddingVertical: 12,
-    gap: 6,
+    paddingVertical: 10,
+    gap: 4,
   },
   rowTop: {
     flexDirection: "row",
@@ -230,29 +272,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "wrap",
-    gap: 8,
+    gap: 6,
   },
   name: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: colors.ink,
-  },
-  badge: {
-    borderRadius: 999,
-    backgroundColor: colors.terracottaWash,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  badgeOut: {
-    backgroundColor: colors.terracottaGold,
-  },
-  badgeText: {
-    fontSize: 13,
-    fontWeight: "700",
+    ...type.item,
     color: colors.ink,
   },
   parText: {
-    fontSize: 13,
+    ...type.small,
     color: colors.mutedInk,
   },
   actions: {
@@ -262,7 +289,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   listedText: {
-    fontSize: 13,
+    ...type.small,
     color: colors.mutedInk,
   },
   action: {
@@ -272,41 +299,45 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   actionText: {
-    fontSize: 13,
-    fontWeight: "700",
+    ...type.chip,
+    fontSize: 12,
     color: colors.pineTeal,
   },
   actionOut: {
     color: colors.terracottaInk,
   },
+  // The one grey pill: "−  2 pcs  +".
   stepper: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    height: 32,
+    borderRadius: 999,
+    backgroundColor: colors.greyChip,
+    paddingHorizontal: 2,
   },
   stepButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.sand,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
+  },
+  stepPressed: {
+    backgroundColor: colors.neutralTint,
   },
   stepDisabled: {
     opacity: 0.4,
   },
   qtyText: {
-    minWidth: 48,
+    minWidth: 44,
     textAlign: "center",
-    fontSize: 15,
-    fontWeight: "700",
+    fontFamily: fonts.bodyMedium,
+    fontSize: 13,
     color: colors.ink,
   },
   unitText: {
+    fontFamily: fonts.bodyMedium,
     fontSize: 13,
-    fontWeight: "500",
-    color: colors.mutedInk,
+    color: colors.ink,
   },
 });

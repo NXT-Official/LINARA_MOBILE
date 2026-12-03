@@ -1,6 +1,6 @@
 import { ActivityIndicator, StyleSheet, useWindowDimensions, type ViewStyle } from "react-native";
 
-import { authMetrics, authScale, colors, disabledButton } from "@/lib/theme";
+import { authMetrics, authScale, colors, disabledButton, radii, type } from "@/lib/theme";
 import { PressFeedback } from "@/components/ui/press-feedback";
 import { Text } from "@/components/ui/text";
 
@@ -14,14 +14,20 @@ import { Text } from "@/components/ui/text";
  * everywhere (`disabledButton` in lib/theme.ts). `size="auth"` is the sign-in
  * drawings' button (about 50 pt tall, radius 12, 15 pt words at the drawing's
  * 375 pt width, enlarged by `authScale` for the window); the signed-in screens
- * keep the default size.
+ * keep the default size. `size="compact"` is the in-card button of the member
+ * drawings (44 pt tall, 14 Bold, radius 12, as wide as its words);
+ * `size="pill"` is the small "Request" / "Edit" button (fully rounded, 12 Bold,
+ * a 44 pt touch target through `hitSlop`). `variant="off"` is the grey chip
+ * of a "Request" with nothing to request; it exists for those two sizes only,
+ * and on the others it falls back to "secondary". Pass `disabled` as well when
+ * it must not be pressable.
  */
 export function PrimaryButton({
   label,
   onPress,
   loading,
   disabled,
-  variant = "primary",
+  variant: requestedVariant = "primary",
   size = "default",
   style,
   testID,
@@ -30,12 +36,14 @@ export function PrimaryButton({
   onPress: () => void;
   loading?: boolean;
   disabled?: boolean;
-  variant?: "primary" | "secondary" | "quiet" | "danger";
-  size?: "default" | "auth";
+  variant?: "primary" | "secondary" | "quiet" | "danger" | "off";
+  size?: "default" | "auth" | "compact" | "pill";
   style?: ViewStyle;
   /** A stable handle for the QA flows (`id:` selectors), so a copy change does not break them. */
   testID?: string;
 }) {
+  const small = size === "compact" || size === "pill";
+  const variant = requestedVariant === "off" && !small ? "secondary" : requestedVariant;
   const { width } = useWindowDimensions();
   const k = authScale(width);
   const m = authMetrics;
@@ -53,7 +61,7 @@ export function PrimaryButton({
   const isDisabled = Boolean(disabled) || Boolean(loading);
   // A busy button keeps its live colours (spinner on green); only a button
   // that cannot be pressed yet gets the one washed-out look.
-  const looksDisabled = Boolean(disabled) && !loading && variant !== "quiet";
+  const looksDisabled = Boolean(disabled) && !loading && variant !== "quiet" && variant !== "off";
 
   return (
     <PressFeedback
@@ -63,6 +71,7 @@ export function PrimaryButton({
       accessibilityState={{ disabled: isDisabled, busy: Boolean(loading) }}
       onPress={onPress}
       disabled={isDisabled}
+      hitSlop={size === "pill" ? PILL_HIT_SLOP : undefined}
       style={[
         styles.button,
         variant === "primary"
@@ -71,7 +80,11 @@ export function PrimaryButton({
             ? styles.secondary
             : variant === "danger"
               ? styles.danger
-              : styles.quiet,
+              : variant === "off"
+                ? styles.off
+                : styles.quiet,
+        size === "compact" && styles.compact,
+        size === "pill" && styles.pill,
         auth?.button,
         looksDisabled && styles.disabled,
         style,
@@ -96,7 +109,11 @@ export function PrimaryButton({
                 ? styles.secondaryText
                 : variant === "danger"
                   ? styles.dangerText
-                  : styles.quietText,
+                  : variant === "off"
+                    ? styles.offText
+                    : styles.quietText,
+            size === "compact" && styles.compactText,
+            size === "pill" && styles.pillText,
             auth?.text,
             looksDisabled && styles.disabledText,
           ]}
@@ -107,6 +124,9 @@ export function PrimaryButton({
     </PressFeedback>
   );
 }
+
+/** The pill is about 30 pt tall; this brings its touch target to 44 pt. */
+const PILL_HIT_SLOP = { top: 7, bottom: 7, left: 4, right: 4 } as const;
 
 const styles = StyleSheet.create({
   button: {
@@ -150,6 +170,43 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     fontSize: 15,
     textAlign: "center",
+  },
+  off: {
+    backgroundColor: colors.greyChip,
+    borderWidth: 0,
+  },
+  offText: {
+    color: colors.mutedInk,
+    textAlign: "center",
+  },
+  // The drawn in-card button: hugs its words, 44 pt tall.
+  compact: {
+    alignSelf: "flex-start",
+    minHeight: 44,
+    borderRadius: radii.button,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+  },
+  compactText: {
+    fontFamily: type.button.fontFamily,
+    fontWeight: "normal",
+    fontSize: type.button.fontSize,
+    lineHeight: type.button.lineHeight,
+  },
+  // The small "Request" / "Edit" button; `minWidth` keeps a short word tappable.
+  pill: {
+    alignSelf: "flex-start",
+    minHeight: 30,
+    minWidth: 44,
+    borderRadius: radii.chip,
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+  },
+  pillText: {
+    fontFamily: type.chip.fontFamily,
+    fontWeight: "normal",
+    fontSize: 12,
+    lineHeight: 16,
   },
   quietText: {
     color: colors.mutedInk,

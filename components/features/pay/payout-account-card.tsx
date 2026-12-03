@@ -3,10 +3,12 @@ import { Image, Pressable, StyleSheet, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { colors, fonts } from "@/lib/theme";
+import { colors, radii, type } from "@/lib/theme";
+import { Card } from "@/components/ui/card";
+import { HelpTip } from "@/components/ui/help-tip";
 import { PrimaryButton } from "@/components/ui/primary-button";
-import { TextField } from "@/components/ui/text-field";
-import { normalizeMobileNumber, spacedMobileNumber } from "@/lib/mobile-number";
+import { normalizeMobileNumber } from "@/lib/mobile-number";
+import { payAccountLine } from "@/lib/pay-account";
 import {
   getMyPayoutAccount,
   saveMyPayoutAccount,
@@ -17,13 +19,19 @@ import { useBackToClose } from "@/hooks/use-back-to-close";
 import { useT } from "@/lib/i18n/locale-context";
 import { payoutSaveErrorMessage } from "@/lib/request-error";
 
-const WALLET: Record<PayoutMethod, string> = { PH_GCASH: "GCash", PH_PAYMAYA: "Maya" };
+import { PayField } from "./pay-field";
+import { WALLET_BRAND } from "./wallet-brand";
+
+const WALLET: Record<PayoutMethod, string> = {
+  PH_GCASH: WALLET_BRAND.PH_GCASH.name,
+  PH_PAYMAYA: WALLET_BRAND.PH_PAYMAYA.name,
+};
 
 /**
- * "Where to send my pay": her GCash or Maya, and her QR if she likes. Her
- * employer pays it from their own GCash / Maya and she confirms it arrived
- * under "Natanggap mo ba?"; Linara moves no money (../LINARA KNOWN_GAPS
- * O35). Only she can change it, so nobody else can redirect her pay.
+ * The PAY card (member reference, page 10): her GCash or Maya, and her QR if
+ * she likes. Her manager pays it from their own GCash / Maya and she confirms
+ * it arrived under "Natanggap mo ba?"; Linara moves no money (../LINARA
+ * KNOWN_GAPS O35). Only she can change it, so nobody else can redirect her pay.
  */
 export function PayoutAccountCard({ defaultName }: { defaultName: string }) {
   const t = useT();
@@ -87,18 +95,53 @@ export function PayoutAccountCard({ defaultName }: { defaultName: string }) {
   const canSave = numberOk && name.trim().length > 0;
   const shownQr = qrUri ?? (removeQr ? null : (account?.qrUrl ?? null));
 
+  const cardHeader = (
+    <View style={styles.header}>
+      <Text style={styles.label} accessibilityRole="header" testID="payout-title">
+        {t("pay.saanIpapadalaAngSahodKo").toUpperCase()}
+      </Text>
+      <HelpTip
+        kind="info"
+        label={t("pay.learnMore")}
+        infoLabel={t("pay.learnMore")}
+        body={t("pay.ditoIpapadalaNgEmployerMo")}
+      />
+    </View>
+  );
+
   if (!editing) {
+    const brand = account ? WALLET_BRAND[account.method] : null;
     return (
-      <View style={styles.card} testID="payout-card">
-        <Text style={styles.cardTitle} accessibilityRole="header">
-          {t("pay.saanIpapadalaAngSahodKo")}
-        </Text>
-        {account ? (
+      <Card testID="payout-card" style={styles.card}>
+        {cardHeader}
+        {account && brand ? (
           <>
-            <Text style={styles.value}>
-              {WALLET[account.method]} · {spacedMobileNumber(account.accountNumber)}
-            </Text>
-            <Text style={styles.hint}>{t("pay.accountName", { name: account.accountName })}</Text>
+            <View style={styles.accountRow}>
+              <View
+                style={[styles.logo, { backgroundColor: brand.color }]}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                <Text style={styles.logoMark}>{brand.mark}</Text>
+              </View>
+              <View style={styles.accountText}>
+                <Text style={styles.walletName}>{brand.name}</Text>
+                <Text style={styles.accountLine} testID="payout-account-line">
+                  {payAccountLine(account.accountNumber, account.accountName)}
+                </Text>
+              </View>
+              {/* The wrapper is the drawing's "pay-account-edit"; the button inside keeps
+                  the older "payout-edit" the Maestro flows tap. Same bounds, one target. */}
+              <View collapsable={false} testID="pay-account-edit" style={styles.editWrap}>
+                <PrimaryButton
+                  label={t("pay.edit")}
+                  testID="payout-edit"
+                  variant="secondary"
+                  size="pill"
+                  onPress={startEditing}
+                />
+              </View>
+            </View>
             {account.qrUrl && (
               <Image
                 source={{ uri: account.qrUrl }}
@@ -107,8 +150,6 @@ export function PayoutAccountCard({ defaultName }: { defaultName: string }) {
                 accessibilityLabel={t("pay.qrNgMo", { v1: WALLET[account.method] })}
               />
             )}
-            <Text style={styles.hint}>{t("pay.ditoIpapadalaNgEmployerMo")}</Text>
-            <PrimaryButton label={t("pay.palitan")} testID="payout-edit" onPress={startEditing} />
           </>
         ) : (
           <>
@@ -116,20 +157,19 @@ export function PayoutAccountCard({ defaultName }: { defaultName: string }) {
             <PrimaryButton
               label={t("pay.ilagayAngGcashOMaya")}
               testID="payout-edit"
+              size="compact"
               onPress={startEditing}
               loading={accountQuery.isLoading}
             />
           </>
         )}
-      </View>
+      </Card>
     );
   }
 
   return (
-    <View style={styles.card} testID="payout-form">
-      <Text style={styles.cardTitle} accessibilityRole="header">
-        {t("pay.saanIpapadalaAngSahodKo")}
-      </Text>
+    <Card testID="payout-form" style={styles.card}>
+      {cardHeader}
       <View style={styles.chips} accessibilityRole="radiogroup">
         {(["PH_GCASH", "PH_PAYMAYA"] as const).map((m) => (
           <Pressable
@@ -137,7 +177,8 @@ export function PayoutAccountCard({ defaultName }: { defaultName: string }) {
             key={m}
             onPress={() => setMethod(m)}
             accessibilityRole="radio"
-            accessibilityState={{ selected: method === m }}
+            accessibilityLabel={WALLET[m]}
+            accessibilityState={{ selected: method === m, checked: method === m }}
             style={[styles.chip, method === m && styles.chipSelected]}
           >
             <Text style={[styles.chipText, method === m && styles.chipTextSelected]}>
@@ -146,8 +187,8 @@ export function PayoutAccountCard({ defaultName }: { defaultName: string }) {
           </Pressable>
         ))}
       </View>
-      <TextField
-        label={`${WALLET[method]} number`}
+      <PayField
+        label={t("pay.walletNumber", { wallet: WALLET[method] })}
         testID="payout-number"
         value={number}
         onChangeText={setNumber}
@@ -155,7 +196,7 @@ export function PayoutAccountCard({ defaultName }: { defaultName: string }) {
         placeholder={t("pay.09171234567")}
         error={number.length > 0 && !numberOk ? t("pay.11DigitsNagsisimulaSa09") : null}
       />
-      <TextField
+      <PayField
         label={t("pay.pangalanSaAccount")}
         testID="payout-name"
         value={name}
@@ -173,7 +214,12 @@ export function PayoutAccountCard({ defaultName }: { defaultName: string }) {
             accessibilityLabel={t("pay.qrCode")}
           />
           <View style={styles.qrActions}>
-            <Pressable onPress={pickQr} accessibilityRole="button">
+            <Pressable
+              onPress={pickQr}
+              accessibilityRole="button"
+              hitSlop={8}
+              style={styles.linkTarget}
+            >
               <Text style={styles.link}>{t("pay.ibangQr")}</Text>
             </Pressable>
             <Pressable
@@ -182,13 +228,19 @@ export function PayoutAccountCard({ defaultName }: { defaultName: string }) {
                 setRemoveQr(true);
               }}
               accessibilityRole="button"
+              hitSlop={8}
+              style={styles.linkTarget}
             >
               <Text style={styles.link}>{t("pay.alisin")}</Text>
             </Pressable>
           </View>
         </View>
       ) : (
-        <Pressable onPress={pickQr} accessibilityRole="button" style={styles.addQr}>
+        <Pressable
+          onPress={pickQr}
+          accessibilityRole="button"
+          style={[styles.addQr, styles.linkTarget]}
+        >
           <Text style={styles.link}>{t("pay.addQr", { wallet: WALLET[method] })}</Text>
         </Pressable>
       )}
@@ -198,102 +250,85 @@ export function PayoutAccountCard({ defaultName }: { defaultName: string }) {
           {error}
         </Text>
       )}
-      <PrimaryButton
-        testID="payout-save"
-        label={t("pay.iSave")}
-        onPress={() => save.mutate()}
-        disabled={!canSave}
-        loading={save.isPending}
-      />
-      <PrimaryButton
-        label={t("pay.huwagNa")}
-        variant="quiet"
-        testID="payout-cancel"
-        disabled={save.isPending}
-        onPress={() => setEditing(false)}
-      />
-    </View>
+      <View style={styles.buttons}>
+        <PrimaryButton
+          label={t("pay.huwagNa")}
+          variant="secondary"
+          size="compact"
+          testID="payout-cancel"
+          disabled={save.isPending}
+          onPress={() => setEditing(false)}
+        />
+        <PrimaryButton
+          testID="payout-save"
+          label={t("pay.iSave")}
+          size="compact"
+          // A second tap while the first save is out must not send another.
+          onPress={() => {
+            if (!save.isPending) save.mutate();
+          }}
+          disabled={!canSave}
+          loading={save.isPending}
+        />
+      </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: 20,
-    padding: 16,
-    backgroundColor: colors.cardCream,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: 10,
-  },
-  // The card's own title, like the rest of the app's cards (was a small
-  // coloured label above nothing: an eyebrow, audit 2026-10-29).
-  cardTitle: {
-    fontFamily: fonts.display,
-    fontSize: 17,
-    color: colors.ink,
-  },
-  value: {
-    fontSize: 18,
-    fontFamily: fonts.bodyBold,
-    color: colors.ink,
-  },
-  hint: {
-    fontSize: 13,
-    color: colors.mutedInk,
-    lineHeight: 18,
-  },
-  chips: {
+  card: { gap: 10 },
+  header: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 8,
+    alignItems: "center",
+    justifyContent: "space-between",
+    columnGap: 12,
+    rowGap: 2,
   },
+  label: { ...type.cardLabel, color: colors.mutedInk, flexShrink: 1 },
+  hint: { ...type.small, color: colors.mutedInk },
+  // Logo tile, words, Edit. The words column may shrink and wrap; the tile and
+  // the button never do, so nothing can sit on top of anything else.
+  accountRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  logo: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  logoMark: { ...type.cardTitle, color: colors.cardCream },
+  accountText: { flex: 1, flexShrink: 1, minWidth: 0 },
+  walletName: { ...type.item, color: colors.ink },
+  accountLine: { ...type.small, color: colors.mutedInk },
+  editWrap: { flexShrink: 0, alignSelf: "center" },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {
-    minHeight: 40,
-    paddingHorizontal: 14,
-    borderRadius: 999,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: radii.chip,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.neutralTint,
     backgroundColor: colors.sand,
     justifyContent: "center",
   },
-  chipSelected: {
-    backgroundColor: colors.pineTeal,
-    borderColor: colors.pineTeal,
-  },
-  chipText: {
-    fontSize: 13,
-    fontFamily: fonts.bodyBold,
-    color: colors.ink,
-  },
-  chipTextSelected: {
-    color: colors.cardCream,
-  },
-  qrRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
+  chipSelected: { backgroundColor: colors.headerGreen, borderColor: colors.headerGreen },
+  chipText: { ...type.item, color: colors.ink },
+  chipTextSelected: { color: colors.cardCream },
+  qrRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   qr: {
     width: 120,
     height: 120,
-    borderRadius: 12,
+    borderRadius: radii.input,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: "#FFFFFF",
+    borderColor: colors.neutralTint,
+    backgroundColor: colors.cardCream,
   },
-  qrActions: {
-    gap: 10,
-  },
-  addQr: {
-    paddingVertical: 6,
-  },
-  link: {
-    fontSize: 14,
-    fontFamily: fonts.bodyBold,
-    color: colors.pineTeal,
-  },
-  error: {
-    fontSize: 13,
-    color: colors.terracottaInk,
-  },
+  qrActions: { gap: 4 },
+  addQr: { alignSelf: "flex-start" },
+  linkTarget: { minHeight: 44, justifyContent: "center" },
+  link: { ...type.button, color: colors.headerGreen },
+  error: { ...type.small, color: colors.apricotDeep },
+  buttons: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 8 },
 });

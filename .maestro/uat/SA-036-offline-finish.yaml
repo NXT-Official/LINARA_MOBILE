@@ -8,12 +8,16 @@ onFlowComplete:
 ---
 - runFlow: ../common/sign-in-staff.yaml
 - scrollUntilVisible:
-    element: "Simulan"
+    element:
+      id: "focus-start"
 - setAirplaneMode: enabled
-- tapOn: "Simulan"
+- tapOn:
+    id: "focus-start"
 - scrollUntilVisible:
-    element: "Tapos na"
-- tapOn: "Tapos na"
+    element:
+      id: "focus-done"
+- tapOn:
+    id: "focus-done"
 - extendedWaitUntil:
     visible: 'UAT task B \(delete me\)'
     timeout: 15000

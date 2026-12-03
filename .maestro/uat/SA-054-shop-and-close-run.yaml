@@ -16,7 +16,8 @@ env:
   CHANGE: "440"
 ---
 - runFlow: ../common/sign-in-staff.yaml
-- tapOn: "Pantry"
+- tapOn:
+    id: "tab-pantry"
 - scrollUntilVisible:
     element: ${RUN}
 # The second match is the item's "bought" box (the first is its row).

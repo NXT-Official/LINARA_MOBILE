@@ -26,16 +26,20 @@ const SCREEN_MARGIN = 16;
  * reaches `onRequestClose` first. The list sits 8 pt under the chip, its right
  * edge on the chip's right edge, never closer than 16 pt to a screen edge; if
  * the screen is short it is capped in height and scrolls. The chip is the
- * drawing's size times `authScale`.
+ * drawing's size times `authScale`. `tone="onLight"` is the same chip on a
+ * white surface (the account sheet): grey fill, green icon and code, and a
+ * small chevron, as drawn on page 7.
  */
 export function LanguageMenu({
   onOpen,
   variant = "inline",
-}: { onOpen?: () => void; variant?: "inline" | "chip" } = {}) {
+  tone = "onGreen",
+}: { onOpen?: () => void; variant?: "inline" | "chip"; tone?: "onGreen" | "onLight" } = {}) {
   const { locale, setLocale } = useLocale();
   const t = useT();
   const [open, setOpen] = useState(false);
   const chip = variant === "chip";
+  const light = chip && tone === "onLight";
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const k = authScale(windowWidth);
   const chipRef = useRef<View>(null);
@@ -123,6 +127,7 @@ export function LanguageMenu({
         hitSlop={8}
         style={[
           chip ? styles.chip : styles.toggle,
+          light && styles.chipLight,
           chip && {
             minHeight: m.chipHeight * k,
             minWidth: m.chipMinWidth * k,
@@ -134,10 +139,17 @@ export function LanguageMenu({
       >
         {chip ? (
           <>
-            <Ionicons name="language" size={m.chipIcon * k} color={colors.cardCream} />
-            <Text style={[styles.chipText, { fontSize: m.chipFont * k }]}>
+            <Ionicons
+              name="language"
+              size={m.chipIcon * k}
+              color={light ? colors.headerGreen : colors.cardCream}
+            />
+            <Text
+              style={[styles.chipText, light && styles.chipTextLight, { fontSize: m.chipFont * k }]}
+            >
               {localeChipCode(locale)}
             </Text>
+            {light ? <Ionicons name="chevron-down" size={14 * k} color={colors.mutedInk} /> : null}
           </>
         ) : (
           <>
@@ -198,6 +210,8 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.12)",
   },
   chipText: { fontSize: 12, fontWeight: "700", color: colors.cardCream },
+  chipLight: { backgroundColor: colors.greyChip },
+  chipTextLight: { color: colors.headerGreen },
   // Positioned from the chip's measured spot (top and right come from state).
   chipList: {
     position: "absolute",

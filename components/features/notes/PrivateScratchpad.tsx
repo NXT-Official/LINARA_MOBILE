@@ -1,12 +1,34 @@
-import { useState } from "react";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from "react-native";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Animated,
+  Easing,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { AI_ENABLED } from "@/lib/ai";
-import { colors, fonts } from "@/lib/theme";
-import { TextField } from "@/components/ui/text-field";
+import { colors, radii, space, type } from "@/lib/theme";
+import {
+  NOTE_LIMIT,
+  canSaveNote,
+  clampNote,
+  newestFirst,
+  noteAtLimit,
+  noteCount,
+  noteForServer,
+} from "@/lib/notes";
+import { noteStamp } from "@/lib/task-label";
+import { Card } from "@/components/ui/card";
+import { HelpTip } from "@/components/ui/help-tip";
+import { PressFeedback, useReducedMotion } from "@/components/ui/press-feedback";
 import { PrimaryButton } from "@/components/ui/primary-button";
+import { Text, TextInput } from "@/components/ui/text";
+import { SELECTION_COLOR } from "@/components/ui/text-field";
 import { useAudioRecorder } from "@/hooks/use-audio-recorder";
 import {
   createTextNote,
@@ -21,7 +43,6 @@ import { createTicket } from "@/services/api/tickets";
 import { promoteVoiceTask, transcribeAudio } from "@/services/voice-pipeline";
 import { enqueueSyncAction } from "@/services/sqlite-queue";
 import { isOffline } from "@/lib/network";
-import { Text } from "@/components/ui/text";
 import { useBackToClose } from "@/hooks/use-back-to-close";
 import { editFormIsShown } from "@/lib/form-open";
 import { useT } from "@/lib/i18n/locale-context";
@@ -39,11 +60,82 @@ function computeScheduledStart(targetDateOffset: number, targetTime: string): st
 }
 
 /**
- * Private Notes Scratchpad (roadmap Story 9 / plan.md Section 3.2). Fully
- * isolated behind `helper_notes_privacy` RLS -- no manager code path can
- * read these rows. Typed and voice notes both land here; "Promote to Board"
- * is what turns one into a real, shared `tickets` row. Voice notes and
- * "Gawing task" both need AI, so they're hidden while it's off (lib/ai.ts).
+ * The note box (member reference page 10): a 12 pt radius input whose border
+ * turns header green on focus, then the character count. Text over 500 characters
+ * (a paste) is cut at 500 (lib/notes.ts counts an emoji as one).
+ */
+function NoteInput({
+  value,
+  onChange,
+  label,
+  placeholder,
+  onFocus,
+  autoFocus,
+  actions,
+  testID,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  label: string;
+  placeholder?: string;
+  onFocus?: () => void;
+  autoFocus?: boolean;
+  /** The buttons on the right of the count's row. */
+  actions?: ReactNode;
+  testID?: string;
+}) {
+  const t = useT();
+  const [focused, setFocused] = useState(false);
+  const full = noteAtLimit(value);
+  return (
+    <View style={styles.inputWrap}>
+      <TextInput
+        testID={testID}
+        value={value}
+        onChangeText={(next) => onChange(clampNote(next))}
+        onFocus={() => {
+          setFocused(true);
+          onFocus?.();
+        }}
+        onBlur={() => setFocused(false)}
+        placeholder={placeholder}
+        placeholderTextColor={colors.faint}
+        selectionColor={SELECTION_COLOR}
+        cursorColor={colors.headerGreen}
+        accessibilityLabel={label}
+        autoFocus={autoFocus}
+        multiline
+        style={[
+          type.body,
+          styles.input,
+          { borderColor: focused ? colors.headerGreen : colors.neutralTint },
+          focused && styles.inputFocused,
+        ]}
+      />
+      <View style={styles.footer}>
+        <Text
+          style={[type.small, styles.count, full && styles.countFull]}
+          accessibilityLiveRegion={full ? "polite" : "none"}
+          testID={testID ? `${testID}-count` : undefined}
+        >
+          {t("today.notesCount", { n: noteCount(value), max: NOTE_LIMIT })}
+        </Text>
+        {actions ? <View style={styles.buttons}>{actions}</View> : null}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Private Notes (roadmap Story 9 / plan.md Section 3.2; member reference
+ * pages 6 and 10). Fully isolated behind `helper_notes_privacy` RLS -- no
+ * manager code path can read these rows. Typed and voice notes both land
+ * here; "Promote to Board" is what turns one into a real, shared `tickets`
+ * row. Voice notes and "Gawing task" both need AI, so they're hidden while it's
+ * off (lib/ai.ts). A folding card: icon tile, "Private notes" with its "?" tip,
+ * a chevron. Open: the input with its count, Cancel and Save note, then saved
+ * notes newest first. No note longer than 500 characters ever goes to the
+ * server (lib/notes.ts).
  */
 export function PrivateScratchpad({
   helperId,
@@ -61,6 +153,7 @@ export function PrivateScratchpad({
 }) {
   const t = useT();
   const queryClient = useQueryClient();
+  const reduced = useReducedMotion();
   // Folded until she opens it, so Today leads with the work (audit 2026-10-29).
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
@@ -68,6 +161,25 @@ export function PrivateScratchpad({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
   const { isRecording, startRecording, stopRecording } = useAudioRecorder();
+  // Refs as well as the mutations' pending flags: two taps in one frame both see "not pending".
+  const adding = useRef(false);
+  const saving = useRef(false);
+
+  const [turn] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (reduced) {
+      turn.setValue(open ? 1 : 0);
+      return;
+    }
+    const anim = Animated.timing(turn, {
+      toValue: open ? 1 : 0,
+      duration: 200,
+      easing: Easing.bezier(0.2, 0.8, 0.2, 1),
+      useNativeDriver: true,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [open, reduced, turn]);
 
   const notesQuery = useQuery({
     queryKey: ["helper-notes", helperId],
@@ -98,12 +210,15 @@ export function PrivateScratchpad({
         invalidateNotes();
       }
     },
+    onSettled: () => {
+      adding.current = false;
+    },
   });
 
   const addVoiceMutation = useMutation({
     mutationFn: async (localUri: string) => {
       const transcript = await transcribeAudio(localUri);
-      await createVoiceNote(helperId, transcript);
+      await createVoiceNote(helperId, clampNote(transcript));
     },
     onSuccess: invalidateNotes,
   });
@@ -144,6 +259,9 @@ export function PrivateScratchpad({
       setEditingId(null);
       invalidateNotes();
     },
+    onSettled: () => {
+      saving.current = false;
+    },
   });
 
   const deleteMutation = useMutation({
@@ -156,10 +274,14 @@ export function PrivateScratchpad({
       t("today.burahinAngTala2"),
       t("today.hindiNaItoMaibabalik"),
       [
-        { text: "Huwag", style: "cancel" },
-        { text: "Burahin", style: "destructive", onPress: () => deleteMutation.mutate(note.id) },
+        { text: t("today.huwagNa"), style: "cancel" },
+        {
+          text: t("today.burahin"),
+          style: "destructive",
+          onPress: () => deleteMutation.mutate(note.id),
+        },
       ],
-      // Android Back closes it like Huwag (QA F-LM-006).
+      // Android Back closes it like "Never mind" (QA F-LM-006).
       { cancelable: true },
     );
 
@@ -170,7 +292,18 @@ export function PrivateScratchpad({
     }
   };
 
-  const activeNotes = (notesQuery.data ?? []).filter((note) => !note.done);
+  const submitDraft = () => {
+    if (adding.current || !canSaveNote(draft)) return;
+    adding.current = true;
+    addTextMutation.mutate(noteForServer(draft));
+  };
+  const submitEdit = (id: string) => {
+    if (saving.current || !canSaveNote(editText)) return;
+    saving.current = true;
+    saveEditMutation.mutate({ id, text: noteForServer(editText) });
+  };
+
+  const activeNotes = newestFirst((notesQuery.data ?? []).filter((note) => !note.done));
   // The edit form is rendered only while the scratchpad is open and the note is
   // still listed; not while its save is in flight.
   useBackToClose(
@@ -179,230 +312,314 @@ export function PrivateScratchpad({
     saveEditMutation.isPending,
   );
 
+  const title =
+    activeNotes.length > 0
+      ? t("today.notesTitleCount", { count: activeNotes.length })
+      : t("today.notesTitle");
+  const toggle = () => setOpen((o) => !o);
+
   return (
-    <View style={styles.card}>
-      <Pressable
-        onPress={() => setOpen((o) => !o)}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        style={styles.header}
-      >
-        <Ionicons name="lock-closed-outline" size={18} color={colors.pineTeal} />
-        <Text style={styles.title}>
-          {activeNotes.length > 0
-            ? t("today.notesTitleCount", { count: activeNotes.length })
-            : t("today.notesTitle")}
-        </Text>
-        <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={colors.mutedInk} />
-      </Pressable>
+    <Card testID="notes-card" style={styles.card}>
+      <View style={styles.header}>
+        <PressFeedback
+          testID="notes-toggle"
+          onPress={toggle}
+          accessibilityRole="button"
+          accessibilityLabel={title}
+          accessibilityState={{ expanded: open }}
+          style={styles.headerMain}
+        >
+          <View style={styles.tile} importantForAccessibility="no-hide-descendants">
+            <Ionicons name="reader-outline" size={16} color={colors.headerGreen} />
+          </View>
+          <Text testID="notes-title" style={[type.cardTitle, styles.title]}>
+            {title}
+          </Text>
+        </PressFeedback>
+        <HelpTip
+          kind="question"
+          label={t("shell.tipLabel", { title: t("today.notesTitle") })}
+          title={t("today.notesTitle")}
+          body={t("today.notesTipBody")}
+          testID="notes-help"
+        />
+        <PressFeedback
+          onPress={toggle}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={styles.headerChevron}
+        >
+          <Animated.View
+            style={{
+              transform: [
+                {
+                  rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "180deg"] }),
+                },
+              ],
+            }}
+          >
+            <Ionicons name="chevron-down" size={18} color={colors.mutedInk} />
+          </Animated.View>
+        </PressFeedback>
+      </View>
+
       {open ? (
-        <>
-          <Text style={styles.subtitle}>{t("today.saYoLangToHindi")}</Text>
+        <View style={styles.body}>
+          <NoteInput
+            testID="notes-input"
+            value={draft}
+            onChange={setDraft}
+            label={t("today.bagongTala")}
+            placeholder={t("today.isulatAngGustongTandaan")}
+            onFocus={onDraftFocus}
+            actions={
+              <>
+                <PrimaryButton
+                  testID="notes-cancel"
+                  label={t("today.cancel")}
+                  variant="secondary"
+                  size="compact"
+                  disabled={draft.length === 0 || addTextMutation.isPending}
+                  onPress={() => setDraft("")}
+                />
+                <PrimaryButton
+                  testID="notes-save"
+                  label={t("today.saveNote")}
+                  size="compact"
+                  loading={addTextMutation.isPending}
+                  disabled={!canSaveNote(draft)}
+                  onPress={submitDraft}
+                />
+                {AI_ENABLED && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t("today.pindutinNangMatagalParaMag")}
+                    accessibilityState={{ busy: isRecording || addVoiceMutation.isPending }}
+                    onPressIn={() => startRecording().catch(() => {})}
+                    onPressOut={handleReleaseRecord}
+                    style={[styles.recordButton, isRecording && styles.recordButtonActive]}
+                  >
+                    {addVoiceMutation.isPending ? (
+                      <ActivityIndicator color={colors.cardCream} />
+                    ) : (
+                      <Ionicons
+                        name={isRecording ? "mic" : "mic-outline"}
+                        size={22}
+                        color={isRecording ? colors.ink : colors.cardCream}
+                      />
+                    )}
+                  </Pressable>
+                )}
+              </>
+            }
+          />
+          {addTextMutation.isError ? (
+            <Text style={[type.small, styles.error]} accessibilityLiveRegion="polite">
+              {t("today.hindiNaSaveSubukanUlit")}
+            </Text>
+          ) : null}
+          {AI_ENABLED && (
+            <Text style={[type.small, styles.hint]}>{t("today.hawakanAngMicParaMag")}</Text>
+          )}
 
           {notesQuery.isLoading ? (
-            <ActivityIndicator color={colors.pineTeal} />
+            <ActivityIndicator color={colors.headerGreen} />
           ) : activeNotes.length > 0 ? (
-            <View style={styles.notesList}>
+            <View>
               {activeNotes.map((note) => (
                 <View key={note.id} style={styles.noteRow}>
                   {editingId === note.id ? (
                     <>
-                      <TextField
-                        label={t("today.ayusinAngTala")}
+                      <NoteInput
+                        testID="notes-edit-input"
                         value={editText}
-                        onChangeText={setEditText}
-                        multiline
+                        onChange={setEditText}
+                        label={t("today.ayusinAngTala")}
                         autoFocus
+                        actions={
+                          <>
+                            <PrimaryButton
+                              label={t("today.cancel")}
+                              variant="secondary"
+                              size="compact"
+                              disabled={saveEditMutation.isPending}
+                              onPress={() => setEditingId(null)}
+                            />
+                            <PrimaryButton
+                              testID="notes-edit-save"
+                              label={t("today.iSave")}
+                              size="compact"
+                              loading={saveEditMutation.isPending}
+                              disabled={!canSaveNote(editText)}
+                              onPress={() => submitEdit(note.id)}
+                            />
+                          </>
+                        }
                       />
-                      <View style={styles.noteActions}>
-                        <PrimaryButton
-                          label={t("today.iSave")}
-                          style={styles.actionButton}
-                          loading={saveEditMutation.isPending}
-                          disabled={editText.trim().length === 0}
-                          onPress={() =>
-                            saveEditMutation.mutate({ id: note.id, text: editText.trim() })
-                          }
-                        />
-                        <PrimaryButton
-                          label={t("today.huwagNa")}
-                          variant="quiet"
-                          style={styles.actionButton}
-                          onPress={() => setEditingId(null)}
-                        />
-                      </View>
+                      {saveEditMutation.isError ? (
+                        <Text style={[type.small, styles.error]} accessibilityLiveRegion="polite">
+                          {t("today.hindiNaSaveSubukanUlit")}
+                        </Text>
+                      ) : null}
                     </>
                   ) : (
                     <>
-                      <Text style={styles.noteText}>{note.text}</Text>
-                      <View style={styles.noteActions}>
-                        {AI_ENABLED ? (
-                          <Pressable
-                            accessibilityRole="button"
-                            hitSlop={8}
-                            onPress={() => promoteMutation.mutate(note)}
-                            disabled={promotingId === note.id}
-                            style={styles.promoteButton}
-                          >
-                            {promotingId === note.id ? (
-                              <ActivityIndicator size="small" color={colors.pineTeal} />
-                            ) : (
-                              <>
-                                <Ionicons
-                                  name="arrow-up-circle-outline"
-                                  size={16}
-                                  color={colors.pineTeal}
-                                />
-                                <Text style={styles.promoteText}>{t("today.gawingTask")}</Text>
-                              </>
-                            )}
-                          </Pressable>
-                        ) : (
-                          <View />
-                        )}
+                      <View style={styles.noteTop}>
+                        <Text style={[type.smallest, styles.stamp]}>
+                          {noteStamp(note.createdAt)}
+                        </Text>
                         {/* A note still waiting to sync has no row to change yet. */}
                         {note.id.startsWith("pending-") ? null : (
                           <View style={styles.iconActions}>
                             <Pressable
                               onPress={() => {
-                                setEditText(note.text);
+                                saveEditMutation.reset();
+                                setEditText(clampNote(note.text));
                                 setEditingId(note.id);
                               }}
                               accessibilityRole="button"
                               accessibilityLabel={t("today.ayusinAngTala")}
-                              hitSlop={8}
+                              hitSlop={12}
                               style={styles.iconButton}
                             >
-                              <Ionicons name="create-outline" size={20} color={colors.mutedInk} />
+                              <Ionicons name="create-outline" size={18} color={colors.mutedInk} />
                             </Pressable>
                             <Pressable
                               onPress={() => confirmDelete(note)}
                               accessibilityRole="button"
                               accessibilityLabel={t("today.burahinAngTala")}
-                              hitSlop={8}
+                              hitSlop={12}
                               style={styles.iconButton}
                             >
                               {deleteMutation.isPending && deleteMutation.variables === note.id ? (
-                                <ActivityIndicator size="small" color={colors.terracottaInk} />
+                                <ActivityIndicator size="small" color={colors.apricotDeep} />
                               ) : (
                                 <Ionicons
                                   name="trash-outline"
-                                  size={20}
-                                  color={colors.terracottaInk}
+                                  size={18}
+                                  color={colors.apricotDeep}
                                 />
                               )}
                             </Pressable>
                           </View>
                         )}
                       </View>
+                      <Text style={[type.body, styles.noteText]}>{note.text}</Text>
+                      {AI_ENABLED ? (
+                        <Pressable
+                          accessibilityRole="button"
+                          hitSlop={8}
+                          onPress={() => promoteMutation.mutate(note)}
+                          disabled={promotingId === note.id}
+                          style={styles.promoteButton}
+                        >
+                          {promotingId === note.id ? (
+                            <ActivityIndicator size="small" color={colors.headerGreen} />
+                          ) : (
+                            <>
+                              <Ionicons
+                                name="arrow-up-circle-outline"
+                                size={16}
+                                color={colors.headerGreen}
+                              />
+                              <Text style={[type.chip, styles.promoteText]}>
+                                {t("today.gawingTask")}
+                              </Text>
+                            </>
+                          )}
+                        </Pressable>
+                      ) : null}
                     </>
                   )}
                 </View>
               ))}
             </View>
           ) : null}
-
-          <TextField
-            label={t("today.bagongTala")}
-            placeholder={t("today.isulatAngGustongTandaan")}
-            value={draft}
-            onChangeText={setDraft}
-            onFocus={onDraftFocus}
-            multiline
-          />
-
-          <View style={styles.actionsRow}>
-            <PrimaryButton
-              label={t("today.magdagdagNgTala")}
-              variant="secondary"
-              style={styles.actionButton}
-              loading={addTextMutation.isPending}
-              disabled={draft.trim().length === 0}
-              onPress={() => addTextMutation.mutate(draft.trim())}
-            />
-
-            {AI_ENABLED && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t("today.pindutinNangMatagalParaMag")}
-                accessibilityState={{ busy: isRecording || addVoiceMutation.isPending }}
-                onPressIn={() => startRecording().catch(() => {})}
-                onPressOut={handleReleaseRecord}
-                style={[styles.recordButton, isRecording && styles.recordButtonActive]}
-              >
-                {addVoiceMutation.isPending ? (
-                  <ActivityIndicator color={colors.cardCream} />
-                ) : (
-                  <Ionicons
-                    name={isRecording ? "mic" : "mic-outline"}
-                    size={22}
-                    color={isRecording ? colors.ink : colors.cardCream}
-                  />
-                )}
-              </Pressable>
-            )}
-          </View>
-          {AI_ENABLED && <Text style={styles.recordHint}>{t("today.hawakanAngMicParaMag")}</Text>}
-        </>
+        </View>
       ) : null}
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: 20,
-    padding: 16,
-    backgroundColor: colors.cardCream,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: 12,
-  },
+  card: { padding: 0, overflow: "hidden" },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    minHeight: 48,
+    minHeight: 56,
+    paddingLeft: space.cardPadding + 2,
   },
-  title: {
+  headerMain: {
+    flexShrink: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 56,
+    paddingVertical: space.cardPadding,
+  },
+  headerChevron: {
     flex: 1,
-    fontFamily: fonts.display,
-    fontSize: 17,
+    minHeight: 56,
+    alignItems: "flex-end",
+    justifyContent: "center",
+    paddingRight: space.cardPadding + 2,
+  },
+  tile: {
+    width: 32,
+    height: 32,
+    borderRadius: radii.button - 2,
+    backgroundColor: colors.sageTint,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  title: { flexShrink: 1, color: colors.ink },
+  body: {
+    gap: 10,
+    paddingHorizontal: space.cardPadding + 2,
+    paddingBottom: space.cardPadding + 2,
+  },
+  inputWrap: { gap: 6 },
+  input: {
+    minHeight: 48,
+    maxHeight: 160,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    textAlignVertical: "top",
     color: colors.ink,
+    backgroundColor: colors.sand,
+    borderWidth: 1.5,
+    borderRadius: radii.input,
   },
-  subtitle: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.mutedInk,
-  },
-  notesList: {
+  inputFocused: { backgroundColor: colors.cardCream },
+  footer: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  count: { color: colors.mutedInk, flexShrink: 1 },
+  countFull: { color: colors.apricotDeep },
+  buttons: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
     gap: 8,
   },
+  error: { color: colors.apricotDeep },
+  hint: { color: colors.mutedInk, textAlign: "center" },
   noteRow: {
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 12,
-    gap: 8,
+    gap: 4,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: colors.neutralTint,
   },
-  noteText: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.ink,
-  },
-  noteActions: {
+  noteTop: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 10,
+    gap: 8,
   },
-  iconActions: {
-    flexDirection: "row",
-    gap: 14,
-  },
+  stamp: { color: colors.mutedInk, flexShrink: 1 },
+  noteText: { color: colors.ink },
+  iconActions: { flexDirection: "row", gap: 6 },
   iconButton: {
-    minWidth: 32,
-    minHeight: 32,
+    width: 32,
+    height: 32,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -410,35 +627,17 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
+    minHeight: 32,
     alignSelf: "flex-start",
   },
-  promoteText: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.pineTeal,
-  },
-  actionsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  actionButton: {
-    flex: 1,
-  },
+  promoteText: { color: colors.headerGreen },
   recordButton: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.pineTeal,
+    backgroundColor: colors.headerGreen,
   },
-  recordButtonActive: {
-    backgroundColor: colors.terracottaGold,
-  },
-  recordHint: {
-    fontSize: 13,
-    color: colors.mutedInk,
-    textAlign: "center",
-  },
+  recordButtonActive: { backgroundColor: colors.apricot },
 });

@@ -198,15 +198,20 @@ export function AuthFrame({ children, legal }: { children: ReactNode; legal?: bo
 /**
  * The Linara mark: apricot roof zigzag over a cream bar on the deep green tile
  * with a thin light outline. Geometry is the web SVG's (lib/logo-mark.ts), drawn
- * with rounded, rotated views because the app has no SVG library.
+ * with rounded, rotated views because the app has no SVG library. `tile`
+ * overrides the tile colour (the member header draws it on a deeper green).
  */
-function LogoMark({ size }: { size: number }) {
+export function LogoMark({ size, tile }: { size: number; tile?: string }) {
   const segments = logoSegments(size);
   const bar = logoBar(size);
   const radius = (LOGO_TILE_RADIUS / LOGO_VIEWBOX) * size;
   return (
     <View
-      style={[styles.logoTile, { width: size, height: size, borderRadius: radius }]}
+      style={[
+        styles.logoTile,
+        { width: size, height: size, borderRadius: radius },
+        tile ? { backgroundColor: tile } : null,
+      ]}
       accessibilityElementsHidden
       importantForAccessibility="no"
     >
