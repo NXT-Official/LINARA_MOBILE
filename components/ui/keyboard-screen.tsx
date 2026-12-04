@@ -18,8 +18,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 export const KEYBOARD_BEHAVIOR = Platform.OS === "ios" ? "padding" : "height";
 
 /**
- * How far a screen's root sits below the top of the window. The tab and
- * sign-in layouts pad every screen down by the status bar, and without this
+ * How far a screen's root sits below the top of the window. The sign-in
+ * layout pads every screen down by the status bar, and without this
  * the keyboard is measured that much short: the screen stayed 52 dp too tall
  * and a button under the field she typed in stayed under the keyboard
  * (device QA 2026-10-21, N-01).
@@ -28,15 +28,14 @@ export function useKeyboardOffset(): number {
   return useSafeAreaInsets().top;
 }
 
-/** A tab screen's root that stays clear of the keyboard. */
+/**
+ * A tab screen's root that stays clear of the keyboard. The member tabs now
+ * start at the top of the window (the green header runs under the status bar
+ * and pads itself), so there is no offset to correct for here.
+ */
 export function KeyboardScreen({ children }: { children: ReactNode }) {
-  const keyboardOffset = useKeyboardOffset();
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={KEYBOARD_BEHAVIOR}
-      keyboardVerticalOffset={keyboardOffset}
-    >
+    <KeyboardAvoidingView style={styles.flex} behavior={KEYBOARD_BEHAVIOR}>
       {children}
     </KeyboardAvoidingView>
   );

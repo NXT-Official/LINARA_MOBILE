@@ -8,10 +8,14 @@ tags: [uat, helper, changes-data, needs-setup]
 - runFlow: ../common/sign-in-staff.yaml
 - scrollUntilVisible:
     element: 'UAT task A \(delete me\)'
-- tapOn: "Simulan"
+# The focus card starts and finishes the task without opening its sheet.
+- tapOn:
+    id: "focus-start"
 - scrollUntilVisible:
-    element: "Tapos na"
-- tapOn: "Tapos na"
+    element:
+      id: "focus-done"
+- tapOn:
+    id: "focus-done"
 - extendedWaitUntil:
     visible: 'UAT task B \(delete me\)'
     timeout: 15000

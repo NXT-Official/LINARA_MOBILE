@@ -5,9 +5,14 @@ name: SA-024 Fix own task's time or note
 tags: [uat, helper, changes-data, needs-setup]
 ---
 - runFlow: ../common/sign-in-staff.yaml
+# The edit form lives in the task sheet.
 - scrollUntilVisible:
-    element: "Ayusin ang oras o note"
-- tapOn: "Ayusin ang oras o note"
+    element:
+      id: "focus-open"
+- tapOn:
+    id: "focus-open"
+- tapOn:
+    id: "task-edit"
 - scrollUntilVisible:
     element: "Hal. Gagawin pagkatapos mananghalian"
 - tapOn: "Hal. Gagawin pagkatapos mananghalian"

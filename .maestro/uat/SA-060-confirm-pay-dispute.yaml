@@ -7,17 +7,18 @@ name: SA-060 Answer Natanggap mo ba (dispute)
 tags: [uat, helper, changes-data, needs-setup]
 ---
 - runFlow: ../common/sign-in-staff.yaml
-- tapOn: "Record ko"
+- tapOn:
+    id: "tab-record"
 - scrollUntilVisible:
     element: "Hindi ko natanggap"
 - takeScreenshot: SA-060-prompt
 - tapOn: "Hindi ko natanggap"
-- tapOn: 'Ano ang nangyari\? \(optional\)'
+- tapOn: 'Ano ang nangyari\? \(kung meron\)'
 - inputText: "UAT: hindi pa dumating"
 - hideKeyboard
 - scrollUntilVisible:
-    element: "Sabihin sa employer"
-- tapOn: "Sabihin sa employer"
+    element: "Sabihin sa manager"
+- tapOn: "Sabihin sa manager"
 - extendedWaitUntil:
     notVisible: "Hindi ko natanggap"
     timeout: 15000

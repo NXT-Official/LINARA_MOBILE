@@ -6,7 +6,12 @@ name: SA-087 Ask to delete the account
 tags: [uat, helper]
 ---
 - runFlow: ../common/sign-in-staff.yaml
-- tapOn: "Record ko"
+# The policy links and "Burahin ang account ko" moved to the privacy screen
+# (account sheet, then the privacy row), no longer at the end of Record ko.
+- tapOn:
+    id: "account-open"
+- tapOn:
+    id: "account-privacy"
 - scrollUntilVisible:
     element: "Burahin ang account ko"
 - tapOn: "Burahin ang account ko"

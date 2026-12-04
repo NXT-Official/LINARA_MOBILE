@@ -13,6 +13,7 @@ import {
 import { PrimaryButton } from "@/components/ui/primary-button";
 import { TextField } from "@/components/ui/text-field";
 import { Text } from "@/components/ui/text";
+import { useBackToClose } from "@/hooks/use-back-to-close";
 import { useT } from "@/lib/i18n/locale-context";
 
 const longDate = (iso: string) => formatDateFil(new Date(iso));
@@ -56,6 +57,8 @@ export function PrivacyAccountCard({
     },
   });
   const keep = useMutation({ mutationFn: cancelAccountDeletion, onSuccess: refresh });
+  // Not while the request is going out: its refusal would land on a form she closed.
+  useBackToClose(asking, () => setAsking(false), ask.isPending);
 
   const pending = requestQuery.data ?? null;
 
@@ -138,7 +141,7 @@ export function PrivacyAccountCard({
           />
           <PrimaryButton
             label={t("record.huwagNa")}
-            variant="secondary"
+            variant="quiet"
             onPress={() => setAsking(false)}
           />
         </>

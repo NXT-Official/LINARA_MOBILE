@@ -1,12 +1,13 @@
 /**
  * The app's languages, the same set as the Business Console's (LINARA_ADMIN
- * D42) with Taglish in place of Filipino: Taglish is what the app has always
- * spoken to helpers, so it stays the default and the source every other
- * language is checked against. Each label is in its own language, so anyone
- * can find theirs.
+ * D42). The default, code "tl", is the Taglish the app has always spoken to
+ * helpers: it stays the default and the source every other language is
+ * checked against, and the member reference names it "Filipino" (page 12), so
+ * that is its label. Each label is in its own language, so anyone can find
+ * theirs.
  */
 export const LOCALES = [
-  { code: "tl", label: "Taglish" },
+  { code: "tl", label: "Filipino" },
   { code: "en", label: "English" },
   { code: "es", label: "Español" },
   { code: "zh-CN", label: "简体中文" },
@@ -43,4 +44,9 @@ export function localeFromDevice(tags: readonly string[]): Locale {
     if (lower.startsWith("fil") || lower.startsWith("tl") || lower.startsWith("en")) return "tl";
   }
   return DEFAULT_LOCALE;
+}
+
+/** The short code on the language chip: "EN", "TL", "ES", "ZH", "JA". */
+export function localeChipCode(locale: Locale): string {
+  return locale.split("-")[0].toUpperCase();
 }

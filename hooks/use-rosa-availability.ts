@@ -26,7 +26,7 @@ export function useRosaAvailability(
   manual: ManualAvailability,
   /** Her approved days off; only today's matter. */
   timeOff: TimeOffWindow[] = [],
-): RosaAvailabilityStatus {
+): RosaAvailabilityStatus & { now: number } {
   const [nowTs, setNowTs] = useState(() => Date.now());
 
   useEffect(() => {
@@ -34,7 +34,9 @@ export function useRosaAvailability(
     return () => clearInterval(interval);
   }, []);
 
-  return shift
+  // `now` is the clock the status was derived at, for "On until ..." and the switch.
+  const status: RosaAvailabilityStatus = shift
     ? deriveRosaStatus(nowTs, shift, manual, timeOff)
     : { status: "off", until: null, quiet: false, restDay: false };
+  return { ...status, now: nowTs };
 }

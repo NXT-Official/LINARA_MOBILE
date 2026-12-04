@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { colors } from "@/lib/theme";
+import { colors, type } from "@/lib/theme";
 import { combineLocalDateTime, toHm, toIsoDate } from "@/lib/datetime-fields";
 import { DateTimeField } from "@/components/ui/date-time-field";
 import { PrimaryButton } from "@/components/ui/primary-button";
@@ -48,7 +48,7 @@ export function EditTaskForm({
 
   return (
     <View style={styles.form}>
-      <Text style={styles.title}>{t("today.ayusinAngOrasONote")}</Text>
+      <Text style={[type.cardTitle, styles.title]}>{t("today.ayusinAngOrasONote")}</Text>
       <View style={styles.row}>
         <DateTimeField
           label={t("today.araw")}
@@ -74,16 +74,18 @@ export function EditTaskForm({
         maxLength={500}
         multiline
       />
-      {laterDay ? <Text style={styles.hint}>{t("today.mawawalaItoSaNgayonAt")}</Text> : null}
-      <Text style={styles.hint}>{t("today.makikitaItoNgManager")}</Text>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {laterDay ? (
+        <Text style={[type.small, styles.hint]}>{t("today.mawawalaItoSaNgayonAt")}</Text>
+      ) : null}
+      <Text style={[type.small, styles.hint]}>{t("today.makikitaItoNgManager")}</Text>
+      {error ? <Text style={[type.small, styles.error]}>{error}</Text> : null}
       <PrimaryButton
         label={t("today.iSave")}
         loading={saving}
         disabled={!changed}
         onPress={() => at && onSave({ scheduledStart: at.toISOString(), notes: nextNotes })}
       />
-      <PrimaryButton label={t("today.huwagNa")} variant="secondary" onPress={onCancel} />
+      <PrimaryButton label={t("today.huwagNa")} variant="quiet" onPress={onCancel} />
     </View>
   );
 }
@@ -93,11 +95,9 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: colors.neutralTint,
   },
   title: {
-    fontSize: 16,
-    fontWeight: "700",
     color: colors.ink,
   },
   row: {
@@ -108,12 +108,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   hint: {
-    fontSize: 13,
-    lineHeight: 18,
     color: colors.mutedInk,
   },
   error: {
-    fontSize: 13,
-    color: colors.terracottaInk,
+    color: colors.apricotDeep,
   },
 });

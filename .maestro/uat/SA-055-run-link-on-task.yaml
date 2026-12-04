@@ -12,6 +12,7 @@ tags: [uat, helper, needs-setup]
     element: "May listahan: UAT run. Buksan sa Pantry."
 - tapOn: "May listahan: UAT run. Buksan sa Pantry."
 - extendedWaitUntil:
-    visible: "Pantry at palengke"
+    visible:
+      id: "pantry-market-tip"
     timeout: 15000
 - assertVisible: "UAT run"

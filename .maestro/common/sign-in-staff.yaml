@@ -5,16 +5,20 @@ appId: com.linara.mobile
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "Maligayang pagbabalik"
+    visible:
+      id: "signin-heading"
     timeout: 30000
-- tapOn: "hal. rosa@gmail.com"
+- tapOn:
+    id: "signin-email"
 - inputText: ${MAESTRO_STAFF_EMAIL}
-- tapOn: "Ilagay ang password mo"
+- tapOn:
+    id: "signin-password"
 # Pasted rather than typed, so a password's quotes and brackets reach the
 # field as they are.
 - setClipboard: ${MAESTRO_STAFF_PASSWORD}
 - pasteText
 - pressKey: Enter
 - extendedWaitUntil:
-    visible: "Sahod ko"
+    visible:
+      id: "tab-pay"
     timeout: 60000

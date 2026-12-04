@@ -5,7 +5,8 @@ name: SA-064 Unpaid periods and payslip history
 tags: [uat, helper]
 ---
 - runFlow: ../common/sign-in-staff.yaml
-- tapOn: "Sahod ko"
+- tapOn:
+    id: "tab-pay"
 - scrollUntilVisible:
     element: "Walang naka-record na bayad.*"
 - scrollUntilVisible:

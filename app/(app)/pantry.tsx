@@ -1,13 +1,14 @@
 import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect } from "expo-router";
 
+import { useBackToClose } from "@/hooks/use-back-to-close";
 import { useT } from "@/lib/i18n/locale-context";
 import { KeyboardScrollView } from "@/components/ui/keyboard-screen";
-import { colors, fonts } from "@/lib/theme";
+import { colors, space, type } from "@/lib/theme";
 import { usePalengkeBudget } from "@/hooks/use-palengke-budget";
 import { usePantryEdits } from "@/hooks/use-pantry-edits";
 import { getMyHelperProfile, getMyPantryRole } from "@/services/api/helper-profile";
@@ -40,6 +41,10 @@ import {
   needsBuying,
   pantrySuggestions,
 } from "@/lib/pantry";
+import { MemberHeader } from "@/components/features/shell/member-header";
+import { PantryLocked } from "@/components/features/pantry/pantry-locked";
+import { useHouseholdPlan } from "@/hooks/use-household-plan";
+import { featureOpen } from "@/lib/plan";
 import { HouseSwitcher } from "@/components/features/workplace/house-switcher";
 import { useWorkplaces } from "@/hooks/use-workplaces";
 import { useGroceryRuns } from "@/hooks/use-grocery-runs";
@@ -49,6 +54,9 @@ import { NewRunForm } from "@/components/features/pantry/new-run-form";
 import { PastRuns } from "@/components/features/pantry/past-runs";
 import { startOfToday } from "@/lib/today";
 import { Text } from "@/components/ui/text";
+import { Card } from "@/components/ui/card";
+import { HelpTip } from "@/components/ui/help-tip";
+import { PantrySkeleton } from "@/components/features/pantry/pantry-skeleton";
 import type { MessageKey } from "@/lib/i18n/instance";
 
 type PalengkeFilter = "all" | "to_buy" | "bought";
@@ -82,6 +90,27 @@ const PANTRY_CHIPS: { key: PantryFilter; label: MessageKey }[] = [
  * (../LINARA/supabase/add-pantry-roles.sql; the database holds the line).
  */
 export default function PantryScreen() {
+  const t = useT();
+  const planQuery = useHouseholdPlan();
+  // Her household's plan leaves Pantry out: the tab stays tappable and lands
+  // here. Open while the plan is not known (lib/plan.ts featureOpen).
+  const onPlan = featureOpen("pantry", planQuery.data);
+  return (
+    <View style={styles.screen}>
+      <MemberHeader
+        title={t("tabs.pantry")}
+        tip={{
+          title: t("tabs.pantry"),
+          body: t("shell.tipPantry"),
+          label: t("shell.tipLabel", { title: t("tabs.pantry") }),
+        }}
+      />
+      {onPlan ? <PantryContent /> : <PantryLocked />}
+    </View>
+  );
+}
+
+function PantryContent() {
   const queryClient = useQueryClient();
   const t = useT();
   const [receiptUri, setReceiptUri] = useState<string | null>(null);
@@ -133,6 +162,19 @@ export default function PantryScreen() {
   );
   // Until it's known, show the smaller set rather than flash controls away.
   const inCharge = roleQuery.data === "lead";
+  // Back closes whichever inline form is rendered, before leaving the tab, and
+  // not while that form's save is in flight (its result would land unseen).
+  useBackToClose(inCharge && creatingRun, () => setCreatingRun(false), runs.busy === "new-run");
+  useBackToClose(
+    inCharge && addingGrocery,
+    () => setAddingGrocery(false),
+    edits.savingId === "new-grocery",
+  );
+  useBackToClose(
+    inCharge && addingPantry,
+    () => setAddingPantry(false),
+    edits.savingId === "new-pantry",
+  );
 
   const pantryQuery = useQuery({
     queryKey: ["pantry-items", house],
@@ -357,13 +399,10 @@ export default function PantryScreen() {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={styles.header}>{t("header.pantry")}</Text>
       <HouseSwitcher places={places} />
 
       {groceryQuery.isLoading ? (
-        <View style={styles.loading}>
-          <ActivityIndicator color={colors.pineTeal} />
-        </View>
+        <PantrySkeleton testID="pantry-loading" />
       ) : noPalengke ? (
         <Text style={styles.errorText}>{t("pantry.walangInternetKayaHindiMa")}</Text>
       ) : (
@@ -372,7 +411,7 @@ export default function PantryScreen() {
 
           {runsOn && (readyRuns.length > 0 || leadRuns.length > 0) && (
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>{t("pantry.mgaRun")}</Text>
+              <Text style={styles.sectionLabel}>{t("pantry.mgaRun").toUpperCase()}</Text>
               {readyRuns.map((run) => (
                 <RunCard
                   key={run.id}
@@ -408,14 +447,26 @@ export default function PantryScreen() {
 
           <View style={styles.section}>
             <View style={styles.sectionHead}>
-              <Text style={styles.sectionTitle}>
-                {runsOn ? t("pantry.kailangan") : t("pantry.listahanSaPalengke")}
-              </Text>
+              <View style={styles.titleRow}>
+                <Text style={styles.sectionTitle}>
+                  {runsOn ? t("pantry.kailangan") : t("pantry.listahanSaPalengke")}
+                </Text>
+                <HelpTip
+                  kind="question"
+                  testID="pantry-market-tip"
+                  label={t("pantry.tipLabel", {
+                    title: runsOn ? t("pantry.kailangan") : t("pantry.listahanSaPalengke"),
+                  })}
+                  title={runsOn ? t("pantry.kailangan") : t("pantry.listahanSaPalengke")}
+                  body={t("pantry.tipMarket")}
+                />
+              </View>
               <View style={styles.headButtons}>
                 {inCharge && runsOn && !creatingRun && realPool.some((g) => !g.bought) && (
                   <Pressable
                     accessibilityRole="button"
                     hitSlop={4}
+                    testID="pantry-make-run"
                     onPress={() => setCreatingRun(true)}
                     style={styles.addButton}
                     accessibilityLabel={t("pantry.gumawaNgRunMulaSa")}
@@ -428,6 +479,7 @@ export default function PantryScreen() {
                   <Pressable
                     accessibilityRole="button"
                     hitSlop={4}
+                    testID="pantry-add-grocery"
                     onPress={() => setAddingGrocery(true)}
                     style={styles.addButton}
                     accessibilityLabel={t("pantry.magdagdagSaPalengkeList")}
@@ -439,27 +491,31 @@ export default function PantryScreen() {
               </View>
             </View>
             {inCharge && creatingRun && (
-              <NewRunForm
-                pool={realPool}
-                saving={runs.busy === "new-run"}
-                onSubmit={(title, itemIds) =>
-                  void runs
-                    .createDraft(title, itemIds, null)
-                    .then((ok) => ok && setCreatingRun(false))
-                }
-                onCancel={() => setCreatingRun(false)}
-              />
+              <Card>
+                <NewRunForm
+                  pool={realPool}
+                  saving={runs.busy === "new-run"}
+                  onSubmit={(title, itemIds) =>
+                    void runs
+                      .createDraft(title, itemIds, null)
+                      .then((ok) => ok && setCreatingRun(false))
+                  }
+                  onCancel={() => setCreatingRun(false)}
+                />
+              </Card>
             )}
             {inCharge && addingGrocery && (
-              <ItemForm
-                kind="grocery"
-                submitLabel="Idagdag"
-                saving={edits.savingId === "new-grocery"}
-                onSubmit={async (values) => {
-                  if (await edits.addGrocery(values)) setAddingGrocery(false);
-                }}
-                onCancel={() => setAddingGrocery(false)}
-              />
+              <Card>
+                <ItemForm
+                  kind="grocery"
+                  submitLabel="Idagdag"
+                  saving={edits.savingId === "new-grocery"}
+                  onSubmit={async (values) => {
+                    if (await edits.addGrocery(values)) setAddingGrocery(false);
+                  }}
+                  onCancel={() => setAddingGrocery(false)}
+                />
+              </Card>
             )}
             {poolItems.length > 0 && (
               <ListFilter
@@ -471,29 +527,42 @@ export default function PantryScreen() {
               />
             )}
             {groceryGroups.length === 0 ? (
-              <PalengkeChecklist
-                items={[]}
-                emptyText={
-                  filtering(palengkeSearch, palengkeFilter)
-                    ? t("pantry.walangTugma")
-                    : pantryItems.length === 0
-                      ? t("pantry.kapagMayLamanNaAng")
-                      : runsOn
-                        ? t("pantry.walangKailangangBilhinNgayon")
-                        : t("pantry.walangLamanAngPalengkeList")
-                }
-                canEdit={inCharge}
-                savingId={edits.savingId}
-                onToggle={(item) => toggleMutation.mutate(item)}
-                onCost={(item, cost) => costMutation.mutate({ item, cost })}
-                onEdit={editLine}
-                onRemove={removeLine}
-              />
+              <Card testID="pantry-market-empty-card">
+                <PalengkeChecklist
+                  items={[]}
+                  empty={
+                    filtering(palengkeSearch, palengkeFilter)
+                      ? {
+                          heading: t("pantry.emptyMatchHeading"),
+                          accent: t("pantry.emptyMatchAccent"),
+                          lines: [t("pantry.emptyMatchLine")],
+                          testID: "pantry-no-matches",
+                        }
+                      : {
+                          heading: t("pantry.emptyMarketHeading"),
+                          accent: t("pantry.emptyMarketAccent"),
+                          lines: [
+                            pantryItems.length === 0
+                              ? t("pantry.kapagMayLamanNaAng")
+                              : runsOn
+                                ? t("pantry.walangKailangangBilhinNgayon")
+                                : t("pantry.walangLamanAngPalengkeList"),
+                          ],
+                        }
+                  }
+                  canEdit={inCharge}
+                  savingId={edits.savingId}
+                  onToggle={(item) => toggleMutation.mutate(item)}
+                  onCost={(item, cost) => costMutation.mutate({ item, cost })}
+                  onEdit={editLine}
+                  onRemove={removeLine}
+                />
+              </Card>
             ) : (
               groceryGroups.map(({ section, items }) => (
-                <View key={section.key} style={styles.group}>
+                <Card key={section.key} testID={`pantry-market-group-${section.key}`}>
                   {groceryGroups.length > 1 && (
-                    <Text style={styles.groupLabel}>{section.label}</Text>
+                    <Text style={styles.groupLabel}>{section.label.toUpperCase()}</Text>
                   )}
                   <PalengkeChecklist
                     items={items}
@@ -504,7 +573,7 @@ export default function PantryScreen() {
                     onEdit={editLine}
                     onRemove={removeLine}
                   />
-                </View>
+                </Card>
               ))
             )}
           </View>
@@ -523,7 +592,7 @@ export default function PantryScreen() {
 
       {runsOn && runs.recent.length > 0 && (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t("pantry.mgaNataposNaRun")}</Text>
+          <Text style={styles.sectionLabel}>{t("pantry.mgaNataposNaRun").toUpperCase()}</Text>
           <PastRuns runs={runs.recent} spent={runs.recentSpent} />
         </View>
       )}
@@ -554,11 +623,21 @@ export default function PantryScreen() {
 
       <View style={styles.section}>
         <View style={styles.sectionHead}>
-          <Text style={styles.sectionTitle}>{t("pantry.lamanNgPantry")}</Text>
+          <View style={styles.titleRow}>
+            <Text style={styles.sectionTitle}>{t("pantry.lamanNgPantry")}</Text>
+            <HelpTip
+              kind="question"
+              testID="pantry-stock-tip"
+              label={t("pantry.tipLabel", { title: t("pantry.lamanNgPantry") })}
+              title={t("pantry.lamanNgPantry")}
+              body={t("pantry.pindutinAngUbosNaKapag")}
+            />
+          </View>
           {inCharge && !addingPantry && (
             <Pressable
               accessibilityRole="button"
               hitSlop={4}
+              testID="pantry-add-pantry"
               onPress={() => setAddingPantry(true)}
               style={styles.addButton}
               accessibilityLabel={t("pantry.magdagdagSaPantry")}
@@ -568,19 +647,18 @@ export default function PantryScreen() {
             </Pressable>
           )}
         </View>
-        {!inCharge && pantryItems.length > 0 && (
-          <Text style={styles.roleNote}>{t("pantry.pindutinAngUbosNaKapag")}</Text>
-        )}
         {inCharge && addingPantry && (
-          <ItemForm
-            kind="pantry"
-            submitLabel="Idagdag"
-            saving={edits.savingId === "new-pantry"}
-            onSubmit={async (values) => {
-              if (await edits.addPantry(values)) setAddingPantry(false);
-            }}
-            onCancel={() => setAddingPantry(false)}
-          />
+          <Card>
+            <ItemForm
+              kind="pantry"
+              submitLabel="Idagdag"
+              saving={edits.savingId === "new-pantry"}
+              onSubmit={async (values) => {
+                if (await edits.addPantry(values)) setAddingPantry(false);
+              }}
+              onCancel={() => setAddingPantry(false)}
+            />
+          </Card>
         )}
         {pantryItems.length > 0 && (
           <ListFilter
@@ -594,16 +672,18 @@ export default function PantryScreen() {
         {noPantry ? (
           <Text style={styles.errorText}>{t("pantry.walangInternetKayaHindiMa2")}</Text>
         ) : pantryQuery.isLoading ? (
-          <View style={styles.loading}>
-            <ActivityIndicator color={colors.pineTeal} />
-          </View>
+          <PantrySkeleton testID="pantry-stock-loading" />
         ) : pantryQuery.isError ? (
           <Text style={styles.errorText}>{t("pantry.hindiMaLoadAngPantry")}</Text>
         ) : pantryItems.length === 0 && !inCharge ? (
           <PantryStockList
             items={[]}
             canManage={false}
-            emptyText={t("pantry.walaPangLamanAngPantry")}
+            empty={{
+              heading: t("pantry.emptyPantryHeading"),
+              accent: t("pantry.emptyPantryAccent"),
+              lines: [t("pantry.walaPangLamanAngPantry")],
+            }}
             listedIds={listedPantryIds}
             savingId={edits.savingId}
             onStep={edits.stepPantry}
@@ -615,13 +695,24 @@ export default function PantryScreen() {
           <PantryStockList
             items={shownPantry}
             canManage={inCharge}
-            emptyText={
+            empty={
               filtering(pantrySearch, pantryFilter)
-                ? t("pantry.walangTugma")
-                : pantryItems.length === 0
-                  ? // No starter list any more (user, 2026-10-07): empty until items are added.
-                    t("pantry.walaPangLamanAngPantry2")
-                  : t("pantry.walangLamanSaPantryList")
+                ? {
+                    heading: t("pantry.emptyMatchHeading"),
+                    accent: t("pantry.emptyMatchAccent"),
+                    lines: [t("pantry.emptyMatchLine")],
+                    testID: "pantry-no-matches",
+                  }
+                : {
+                    heading: t("pantry.emptyPantryHeading"),
+                    accent: t("pantry.emptyPantryAccent"),
+                    // No starter list any more (user, 2026-10-07): empty until items are added.
+                    lines: [
+                      pantryItems.length === 0
+                        ? t("pantry.walaPangLamanAngPantry2")
+                        : t("pantry.walangLamanSaPantryList"),
+                    ],
+                  }
             }
             listedIds={listedPantryIds}
             savingId={edits.savingId}
@@ -637,35 +728,28 @@ export default function PantryScreen() {
 }
 
 const styles = StyleSheet.create({
-  group: {
-    gap: 6,
-  },
-  groupLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.mutedInk,
-    paddingHorizontal: 4,
-  },
   screen: {
     flex: 1,
     backgroundColor: colors.sand,
   },
   content: {
-    padding: 16,
-    gap: 16,
-  },
-  header: {
-    fontFamily: fonts.displayBold,
-    fontSize: 22,
-    color: colors.ink,
+    padding: space.screenSide,
+    gap: space.cardGap,
   },
   section: {
-    gap: 10,
+    gap: space.cardGap,
   },
   sectionHead: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
+  },
+  titleRow: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
   headButtons: {
     flexDirection: "row",
@@ -680,30 +764,31 @@ const styles = StyleSheet.create({
     minHeight: 44,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: colors.pineTeal,
+    borderColor: colors.headerGreen,
     paddingHorizontal: 12,
   },
   addButtonText: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.pineTeal,
+    ...type.chip,
+    fontSize: 12,
+    color: colors.headerGreen,
   },
+  // Card title (14 Bold) for the two main lists.
   sectionTitle: {
-    fontSize: 13,
-    fontWeight: "700",
+    ...type.cardTitle,
+    color: colors.ink,
+  },
+  // Card label (12 Bold capitals, muted) for the smaller sections.
+  sectionLabel: {
+    ...type.cardLabel,
     color: colors.mutedInk,
   },
-  loading: {
-    paddingVertical: 24,
-    alignItems: "center",
-  },
-  roleNote: {
-    fontSize: 13,
-    lineHeight: 18,
+  groupLabel: {
+    ...type.cardLabel,
     color: colors.mutedInk,
+    paddingBottom: 4,
   },
   errorText: {
-    fontSize: 13,
+    ...type.small,
     color: colors.terracottaInk,
   },
 });

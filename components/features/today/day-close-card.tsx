@@ -1,7 +1,8 @@
-import { StyleSheet, View } from "react-native";
+import { StyleSheet } from "react-native";
 
-import { colors, fonts } from "@/lib/theme";
+import { colors, type } from "@/lib/theme";
 import type { TodayProgress } from "@/services/api/tickets";
+import { Card } from "@/components/ui/card";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/i18n/locale-context";
 import type { MessageKey } from "@/lib/i18n/instance";
@@ -43,42 +44,26 @@ export function DayCloseCard({
         : t("today.saAngTaposNgayon", { done, total });
 
   return (
-    <View style={styles.card} accessibilityRole="summary">
-      <Text style={styles.headline}>{headline}</Text>
-      <Text style={styles.rest}>{t(REST_LINE[reason])}</Text>
+    <Card testID="day-close" style={styles.card}>
+      <Text accessibilityRole="summary" style={[type.sheetHeading, styles.headline]}>
+        {headline}
+      </Text>
+      <Text style={[type.body, styles.rest]}>{t(REST_LINE[reason])}</Text>
       {reason !== "all_done" && left > 0 ? (
-        <Text style={styles.note}>{t("today.leftForNextShift", { count: left })}</Text>
+        <Text style={[type.small, styles.note]}>
+          {t("today.leftForNextShift", { count: left })}
+        </Text>
       ) : null}
       {onHold > 0 ? (
-        <Text style={styles.note}>{t("today.onHoldCount", { count: onHold })}</Text>
+        <Text style={[type.small, styles.note]}>{t("today.onHoldCount", { count: onHold })}</Text>
       ) : null}
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: 24,
-    padding: 20,
-    backgroundColor: colors.cardCream,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: 8,
-  },
-  headline: {
-    fontFamily: fonts.displayBold,
-    fontSize: 22,
-    lineHeight: 28,
-    color: colors.ink,
-  },
-  rest: {
-    fontSize: 15,
-    lineHeight: 21,
-    color: colors.ink,
-  },
-  note: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.mutedInk,
-  },
+  card: { gap: 6 },
+  headline: { color: colors.ink },
+  rest: { color: colors.ink },
+  note: { color: colors.mutedInk },
 });

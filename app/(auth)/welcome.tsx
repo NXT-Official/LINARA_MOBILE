@@ -1,124 +1,97 @@
-import { useState } from "react";
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useRef, useState } from "react";
+import { StyleSheet, type TextInput as NativeTextInput } from "react-native";
 import { router } from "expo-router";
 
+import { inviteCodeFieldProps, useInviteCheck } from "@/hooks/use-invite-check";
 import { useT } from "@/lib/i18n/locale-context";
-import { colors, fonts } from "@/lib/theme";
-import { LanguageMenu } from "@/components/features/account/language-menu";
+import { INVITE_CODE_LENGTH, inviteCodeFromInput } from "@/lib/invite-code";
+import { AuthFrame, AuthHeading, SwitchLink } from "@/components/ui/auth-frame";
 import { TextField } from "@/components/ui/text-field";
-import { KEYBOARD_BEHAVIOR, useKeyboardOffset } from "@/components/ui/keyboard-screen";
 import { PrimaryButton } from "@/components/ui/primary-button";
-import { Text } from "@/components/ui/text";
-
-const INVITE_CODE_LENGTH = 6;
 
 /**
  * Onboarding entry point (roadmap Story 6, step 1). Collects the
  * 6-character invite code a manager generated on the web dashboard's
- * people.tsx and hands off to review-terms.tsx, which does the actual
- * `verifyInviteCode` lookup -- this screen only checks the code shape so a
- * mistyped code fails fast before a network round-trip.
+ * people.tsx. The code is looked up HERE (`useInviteCheck`), and only a code
+ * that resolved moves on to review-terms.tsx: an unknown, claimed or expired
+ * code keeps her on this step with the reason under the field and the cursor
+ * back in it, instead of opening a "check the terms" page with nothing to
+ * check (QA 2026-12-02 F-03).
  */
 export default function WelcomeScreen() {
   const [code, setCode] = useState("");
   const t = useT();
-  const keyboardOffset = useKeyboardOffset();
   const [error, setError] = useState<string | null>(null);
+  const inputRef = useRef<NativeTextInput>(null);
+  const { checking, check } = useInviteCheck();
 
-  const submitCode = () => {
-    const trimmed = code.trim().toUpperCase();
-    if (trimmed.length !== INVITE_CODE_LENGTH) {
-      setError(t("welcome.codeLength", { count: INVITE_CODE_LENGTH }));
+  const submitCode = async () => {
+    const result = await check(code, t("welcome.codeLength", { count: INVITE_CODE_LENGTH }));
+    // Busy: a lookup is already out. Stale: she left, or asked again, while it ran.
+    if (result.status === "busy" || result.status === "stale") return;
+    if (result.status === "error") {
+      setError(result.message);
+      inputRef.current?.focus();
       return;
     }
     setError(null);
-    router.push({ pathname: "/(auth)/review-terms", params: { code: trimmed } });
+    router.push({ pathname: "/(auth)/review-terms", params: { code } });
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={KEYBOARD_BEHAVIOR}
-      keyboardVerticalOffset={keyboardOffset}
-    >
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.hero}>
-          {/* The wordmark: a name, the same in every language. */}
-          {/* eslint-disable-next-line i18next/no-literal-string */}
-          <Text style={styles.title} accessibilityRole="header">
-            linara
-          </Text>
-          <Text style={styles.subtitle}>{t("welcome.subtitle")}</Text>
-        </View>
+    <AuthFrame legal>
+      <AuthHeading
+        title={t("welcome.title")}
+        accent={t("welcome.titleAccent")}
+        hint={t("welcome.subtitle")}
+        testID="welcome-heading"
+      />
 
-        <TextField
-          label={t("welcome.codeLabel")}
-          value={code}
-          onChangeText={(text) => {
-            setCode(text.toUpperCase());
-            setError(null);
-          }}
-          error={error}
-          hint={t("welcome.codeHint")}
-          autoCapitalize="characters"
-          autoCorrect={false}
-          maxLength={INVITE_CODE_LENGTH}
-          style={styles.codeInput}
-          returnKeyType="go"
-          onSubmitEditing={submitCode}
-        />
+      <TextField
+        size="auth"
+        label={t("welcome.codeLabel")}
+        value={code}
+        inputRef={inputRef}
+        testID="invite-code-input"
+        onChangeText={(text) => {
+          // Not `maxLength`: that cuts a pasted "ab c 12" at 6 typed characters, spaces
+          // included. A paste like "Code: K7P2QX" gives the code, not "CODEK7".
+          setCode(inviteCodeFromInput(text));
+          setError(null);
+        }}
+        error={error}
+        hint={t("welcome.codeHint")}
+        {...inviteCodeFieldProps}
+        // Not editable while the lookup is out, so its answer is always about the code on screen.
+        editable={!checking}
+        style={styles.codeInput}
+        returnKeyType="go"
+        onSubmitEditing={() => void submitCode()}
+      />
 
-        <PrimaryButton label={t("welcome.continue")} onPress={submitCode} disabled={!code.trim()} />
+      <PrimaryButton
+        size="auth"
+        label={t("welcome.continue")}
+        testID="invite-code-submit"
+        onPress={() => void submitCode()}
+        loading={checking}
+        disabled={!code}
+      />
 
-        <Pressable
-          onPress={() => router.replace("/(auth)/sign-in")}
-          hitSlop={8}
-          accessibilityRole="button"
-        >
-          <Text style={styles.link}>{t("common.haveAccount")}</Text>
-        </Pressable>
-        <LanguageMenu />
-      </ScrollView>
-    </KeyboardAvoidingView>
+      <SwitchLink
+        question={t("create.haveAccount")}
+        action={t("signIn.link")}
+        testID="welcome-signin-link"
+        onPress={() => router.replace("/(auth)/sign-in")}
+      />
+    </AuthFrame>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-    backgroundColor: colors.sand,
-  },
-  content: {
-    flexGrow: 1,
-    justifyContent: "center",
-    padding: 24,
-    gap: 20,
-  },
-  hero: {
-    marginBottom: 8,
-  },
-  // The wordmark, lowercase in Fraunces as on the web.
-  title: {
-    fontFamily: fonts.wordmark,
-    fontSize: 36,
-    color: colors.pineTeal,
-  },
-  subtitle: {
-    marginTop: 8,
-    fontSize: 15,
-    lineHeight: 22,
-    color: colors.ink,
-  },
-  link: {
-    textAlign: "center",
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.pineTeal,
-    textDecorationLine: "underline",
-  },
   codeInput: {
     textAlign: "center",
-    fontSize: 22,
+    fontSize: 20,
     letterSpacing: 6,
     fontWeight: "700",
   },

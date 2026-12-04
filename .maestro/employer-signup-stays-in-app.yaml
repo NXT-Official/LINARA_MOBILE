@@ -9,11 +9,15 @@ tags:
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "Maligayang pagbabalik"
+    visible:
+      id: "signin-heading"
     timeout: 30000
-- tapOn: "Wala pang account? Gumawa ng account"
-- assertVisible: "Alin ka sa dalawa?"
-- tapOn: "Employer ako"
+- tapOn:
+    id: "signin-create"
+- assertVisible:
+    id: "create-heading"
+- tapOn:
+    id: "create-choice-manager"
 # The dashboard's sign-up, in the WebView: account only, no name (QA LMM-A2).
 - extendedWaitUntil:
     visible: "Set up your household"
@@ -21,6 +25,7 @@ tags:
 - assertNotVisible: "Your name"
 - tapOn: "Already have an account? Log in"
 - extendedWaitUntil:
-    visible: "Maligayang pagbabalik"
+    visible:
+      id: "signin-heading"
     timeout: 15000
 - assertNotVisible: "Welcome back"

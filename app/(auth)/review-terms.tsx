@@ -9,7 +9,8 @@ import { formatShiftTime, weekdayName } from "@/lib/format";
 import { useSession } from "@/lib/session-context";
 import { textParts } from "@/lib/i18n/translate";
 import { joinHousehold } from "@/services/api/employment";
-import { verifyInviteCode } from "@/services/api/handshake";
+import { InviteLookupError, verifyInviteCode } from "@/services/api/handshake";
+import { inviteFailureKey } from "@/lib/invite-code";
 import { PrimaryButton } from "@/components/ui/primary-button";
 import { Text } from "@/components/ui/text";
 
@@ -66,7 +67,15 @@ export default function ReviewTermsScreen() {
         </View>
       ) : termsQuery.isError || !termsQuery.data ? (
         <View style={styles.errorBox}>
-          <Text style={styles.errorText}>{t("review.notFound")}</Text>
+          <Text style={styles.errorText}>
+            {t(
+              inviteFailureKey(
+                termsQuery.error instanceof InviteLookupError
+                  ? termsQuery.error.outcome
+                  : "unknown",
+              ),
+            )}
+          </Text>
           <PrimaryButton label={t("common.back")} variant="secondary" onPress={goBack} />
         </View>
       ) : (

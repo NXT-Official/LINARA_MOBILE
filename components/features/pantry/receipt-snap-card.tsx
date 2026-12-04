@@ -1,6 +1,8 @@
 import { Image, StyleSheet, View } from "react-native";
 
-import { colors } from "@/lib/theme";
+import { colors, type } from "@/lib/theme";
+import { Card } from "@/components/ui/card";
+import { HelpTip } from "@/components/ui/help-tip";
 import { PrimaryButton } from "@/components/ui/primary-button";
 import type { GroceryReceipt } from "@/services/api/grocery";
 import { Text } from "@/components/ui/text";
@@ -38,11 +40,16 @@ export function ReceiptSnapCard({
 }) {
   const t = useT();
   return (
-    <View style={styles.card}>
-      <Text style={styles.title}>{t("pantry.resibo")}</Text>
-      <Text style={styles.sub}>
-        {runOpen ? t("pantry.paraSaRunKunanSa") : t("pantry.pagkataposMamiliKunanNgLarawan")}
-      </Text>
+    <Card style={styles.card} testID="pantry-receipt-card">
+      <View style={styles.titleRow}>
+        <Text style={styles.title}>{t("pantry.resibo")}</Text>
+        <HelpTip
+          kind="question"
+          label={t("pantry.tipLabel", { title: t("pantry.resibo") })}
+          title={t("pantry.resibo")}
+          body={runOpen ? t("pantry.paraSaRunKunanSa") : t("pantry.pagkataposMamiliKunanNgLarawan")}
+        />
+      </View>
       {latest && (
         <View style={styles.latest}>
           <Image
@@ -61,24 +68,18 @@ export function ReceiptSnapCard({
         variant="secondary"
         loading={saving}
         onPress={onSnap}
+        size="compact"
       />
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: 10,
-    borderRadius: 20,
-    padding: 16,
-    backgroundColor: colors.cardCream,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  title: { fontSize: 15, fontWeight: "700", color: colors.ink },
-  sub: { fontSize: 13, lineHeight: 18, color: colors.mutedInk },
+  card: { gap: 10 },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  title: { ...type.cardTitle, color: colors.ink },
   latest: { flexDirection: "row", alignItems: "center", gap: 10 },
   thumb: { width: 48, height: 48, borderRadius: 10, backgroundColor: colors.sand },
-  latestText: { flex: 1, fontSize: 13, color: colors.ink },
-  error: { fontSize: 13, color: colors.terracottaInk },
+  latestText: { ...type.body, flex: 1, color: colors.ink },
+  error: { ...type.small, color: colors.terracottaInk },
 });

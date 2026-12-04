@@ -86,10 +86,16 @@ export function NewRunForm({
       </View>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <Text style={styles.hint}>{t("pantry.draftMunaItoIpaApprove")}</Text>
-      <PrimaryButton label={t("pantry.gawinAngDraft")} onPress={submit} loading={saving} />
+      <PrimaryButton
+        label={t("pantry.gawinAngDraft")}
+        size="compact"
+        onPress={submit}
+        loading={saving}
+      />
       <PrimaryButton
         label={t("pantry.kanselahin")}
         variant="secondary"
+        size="compact"
         onPress={onCancel}
         disabled={saving}
       />
@@ -98,18 +104,14 @@ export function NewRunForm({
 }
 
 const styles = StyleSheet.create({
+  // No border or fill of its own: the screen puts it in the section's white card.
   card: {
     gap: 8,
-    borderRadius: 24,
-    padding: 16,
-    backgroundColor: colors.cardCream,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   label: {
     fontSize: 13,
-    fontWeight: "700",
-    color: colors.mutedInk,
+    fontWeight: "500",
+    color: colors.ink,
   },
   input: {
     minHeight: 48,

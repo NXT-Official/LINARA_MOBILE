@@ -11,8 +11,8 @@
     "household": "Household",
     "iDownloadAngRecordPdf": "Download the record (PDF)",
     "hindiNagawaAngPdfSubukan": "Couldn't make the PDF. Try again.",
-    "mgaKondisyonNaNakaFile": "Terms on file",
-    "trabaho": "Work",
+    "mgaKondisyonNaNakaFile": "What you agreed on",
+    "trabaho": "Job",
     "mgaBahay": "Homes",
     "team": "Team",
     "tumutulongDinSa": "Also helps with",
@@ -60,7 +60,7 @@
     "sige": "OK",
     "bakitKungMeron": "Why? (optional)",
     "burahinAngAccountKo": "Delete my account",
-    "kapagMayBagoKangEmployer": "When you have a new employer, enter the invite code they give you. You'll see the terms before you join. Today, My week, Pantry and My pay open again once you join.",
+    "kapagMayBagoKangEmployer": "Got a new manager? Enter the invite code they give you. You'll see the terms before you join. Today, My week, Pantry and My pay open again once you join.",
     "angRecordNaItinagoNg": "The record each household kept. It doesn't change anymore.",
     "itoAngRecordNgHousehold": "This is the household's record of your work. They see the same numbers.",
     "paraSaLoanVisaO": "For a loan, a visa, or your next job. The PDF is on your phone, wherever you save it, even after you leave this household. Everything in it comes from the household's record in Linara.",
@@ -76,8 +76,8 @@
     "hindiNakalagay": "Not recorded",
     "dalawangBesesKadaBuwan": "Twice a month",
     "isangBesesKadaBuwan": "Once a month",
-    "payslip_one": "{paidCount} payslip · {v2}",
-    "payslip_other": "{paidCount} payslips · {v2}",
+    "payslip_one": "{paidCount} payslip · {v2}",
+    "payslip_other": "{paidCount} payslips · {v2}",
     "leaveNaNakuha2": "Leave taken ({year})",
     "flagWage": "Pay",
     "flagShift": "Shift hours",
@@ -87,6 +87,9 @@
     "flagOther": "Other",
     "walaPa": "None yet",
     "leaveDays_one": "{count} day",
-    "leaveDays_other": "{count} days"
+    "leaveDays_other": "{count} days",
+    "flagNeedsReason": "Pick one above or write a note before sending.",
+    "stayIn": "Stay-in",
+    "stayOut": "Stay-out"
   }
 }

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
-import { colors } from "@/lib/theme";
+import { colors, type } from "@/lib/theme";
+import { PrimaryButton } from "@/components/ui/primary-button";
 import { parseAmount } from "@/lib/money";
 import { CATEGORY_KEY, CATEGORY_ORDER } from "@/lib/pantry";
 import type { PantryCategory } from "@/services/api/pantry";
@@ -139,37 +140,30 @@ export function ItemForm({
       )}
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <View style={styles.actions}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: saving }}
+        <PrimaryButton
+          label={t("pantry.kanselahin")}
+          variant="secondary"
+          size="compact"
           onPress={onCancel}
           disabled={saving}
-          style={styles.secondary}
-        >
-          <Text style={styles.secondaryText}>{t("pantry.kanselahin")}</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: saving, busy: saving }}
+          style={styles.action}
+        />
+        <PrimaryButton
+          label={saving ? t("pantry.sandali") : submitLabel}
+          size="compact"
           onPress={submit}
-          disabled={saving}
-          style={[styles.primary, saving && styles.disabled]}
-        >
-          <Text style={styles.primaryText}>{saving ? t("pantry.sandali") : submitLabel}</Text>
-        </Pressable>
+          loading={saving}
+          style={styles.action}
+        />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // No border or fill of its own: it sits inside its section's one white card.
   card: {
     gap: 8,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.pineTeal,
-    backgroundColor: colors.cardCream,
-    padding: 12,
   },
   row: {
     flexDirection: "row",
@@ -180,9 +174,8 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   label: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.mutedInk,
+    ...type.small,
+    color: colors.ink,
   },
   input: {
     minHeight: 44,
@@ -195,7 +188,7 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   hint: {
-    fontSize: 13,
+    ...type.small,
     color: colors.mutedInk,
   },
   categories: {
@@ -229,33 +222,10 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: "row",
-    justifyContent: "flex-end",
     gap: 8,
     marginTop: 4,
   },
-  secondary: {
-    minHeight: 44,
-    justifyContent: "center",
-    paddingHorizontal: 14,
-  },
-  secondaryText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.mutedInk,
-  },
-  primary: {
-    minHeight: 44,
-    justifyContent: "center",
-    borderRadius: 12,
-    backgroundColor: colors.pineTeal,
-    paddingHorizontal: 16,
-  },
-  primaryText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.cardCream,
-  },
-  disabled: {
-    opacity: 0.6,
+  action: {
+    flex: 1,
   },
 });

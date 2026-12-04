@@ -1,14 +1,20 @@
 import { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
 import { useT } from "@/lib/i18n/locale-context";
+import {
+  ACCOUNT_REQUEST_TIMEOUT_MS,
+  RequestTimeoutError,
+  withTimeout,
+} from "@/lib/request-timeout";
+import { isEmailFormat } from "@/lib/email-format";
 import { colors, fonts } from "@/lib/theme";
 import { textParts } from "@/lib/i18n/translate";
 import { requestPasswordReset } from "@/services/api/auth";
+import { AuthFrame, AuthHeading, SwitchLink } from "@/components/ui/auth-frame";
 import { TextField } from "@/components/ui/text-field";
-import { KEYBOARD_BEHAVIOR, useKeyboardOffset } from "@/components/ui/keyboard-screen";
 import { PrimaryButton } from "@/components/ui/primary-button";
 import { Text } from "@/components/ui/text";
 
@@ -24,7 +30,6 @@ const RESEND_AFTER_SECONDS = 60;
 export default function ForgotPasswordScreen() {
   const params = useLocalSearchParams<{ email?: string }>();
   const t = useT();
-  const keyboardOffset = useKeyboardOffset();
   const [email, setEmail] = useState(params.email ?? "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,146 +44,143 @@ export default function ForgotPasswordScreen() {
 
   const send = async () => {
     const address = email.trim();
-    if (!/^\S+@\S+\.\S+$/.test(address)) {
+    if (!isEmailFormat(address)) {
       setError(t("forgot.invalidEmail"));
       return;
     }
     setLoading(true);
     setError(null);
     try {
-      await requestPasswordReset(address);
+      await withTimeout(() => requestPasswordReset(address), ACCOUNT_REQUEST_TIMEOUT_MS);
       setSentTo(address);
       setWait(RESEND_AFTER_SECONDS);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("forgot.failed"));
+      // No answer within the limit: the phone's own English must not reach her.
+      setError(
+        err instanceof Error && !(err instanceof RequestTimeoutError)
+          ? err.message
+          : t(err instanceof RequestTimeoutError ? "serviceError.unreachable" : "forgot.failed"),
+      );
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={KEYBOARD_BEHAVIOR}
-      keyboardVerticalOffset={keyboardOffset}
-    >
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {sentTo ? (
-          <View style={styles.sentCard} accessibilityRole="alert">
-            <Ionicons name="mail-open-outline" size={36} color={colors.pineTeal} />
-            <Text style={styles.sentTitle}>{t("forgot.sentTitle")}</Text>
-            <Text style={styles.sentBody}>
-              {textParts(t("forgot.sentBody")).map((part, i) =>
-                typeof part === "string" ? (
-                  part
-                ) : (
-                  <Text key={i} style={styles.strong}>
-                    {sentTo}
-                  </Text>
-                ),
-              )}
-            </Text>
-            <Text style={styles.sentHint}>{t("forgot.sentHint")}</Text>
-          </View>
-        ) : (
-          <View style={styles.hero}>
-            <Text style={styles.title}>{t("forgot.title")}</Text>
-            <Text style={styles.subtitle}>{t("forgot.subtitle")}</Text>
-          </View>
-        )}
+    <AuthFrame>
+      {sentTo ? (
+        <View style={styles.sentCard} accessibilityRole="alert">
+          <Ionicons name="mail-open-outline" size={36} color={colors.headerGreen} />
+          <Text style={styles.sentTitle}>{t("forgot.sentTitle")}</Text>
+          <Text style={styles.sentBody}>
+            {textParts(t("forgot.sentBody")).map((part, i) =>
+              typeof part === "string" ? (
+                part
+              ) : (
+                <Text key={i} style={styles.strong}>
+                  {sentTo}
+                </Text>
+              ),
+            )}
+          </Text>
+          <Text style={styles.sentHint}>{t("forgot.sentHint")}</Text>
+        </View>
+      ) : (
+        <AuthHeading
+          title={t("forgot.title")}
+          accent={t("forgot.titleAccent")}
+          hint={t("forgot.subtitle")}
+          testID="forgot-heading"
+        />
+      )}
 
-        {sentTo ? null : (
-          <TextField
-            label={t("common.email")}
-            value={email}
-            onChangeText={(text) => {
-              setEmail(text);
+      {sentTo ? null : (
+        <TextField
+          size="auth"
+          label={t("common.email")}
+          testID="forgot-email"
+          value={email}
+          onChangeText={(text) => {
+            setEmail(text);
+            setError(null);
+          }}
+          placeholder={t("common.emailPlaceholder")}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="email"
+          textContentType="emailAddress"
+          returnKeyType="send"
+          onSubmitEditing={send}
+        />
+      )}
+
+      {error ? (
+        <Text style={styles.errorText} accessibilityRole="alert" testID="forgot-error">
+          {error}
+        </Text>
+      ) : null}
+
+      {sentTo ? (
+        <>
+          <PrimaryButton
+            size="auth"
+            label={t("common.backToSignIn")}
+            onPress={() => router.replace("/(auth)/sign-in")}
+          />
+          <PrimaryButton
+            size="auth"
+            label={wait > 0 ? t("forgot.resendIn", { seconds: wait }) : t("forgot.resend")}
+            variant="secondary"
+            loading={loading}
+            disabled={wait > 0}
+            onPress={send}
+          />
+          <SwitchLink
+            action={t("forgot.otherEmail")}
+            onPress={() => {
+              setSentTo(null);
               setError(null);
             }}
-            placeholder={t("common.emailPlaceholder")}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="send"
-            onSubmitEditing={send}
           />
-        )}
-
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
-
-        {sentTo ? (
-          <>
-            <PrimaryButton
-              label={t("common.backToSignIn")}
-              onPress={() => router.replace("/(auth)/sign-in")}
-            />
-            <PrimaryButton
-              label={wait > 0 ? t("forgot.resendIn", { seconds: wait }) : t("forgot.resend")}
-              variant="secondary"
-              loading={loading}
-              disabled={wait > 0}
-              onPress={send}
-            />
-            <Pressable
-              onPress={() => {
-                setSentTo(null);
-                setError(null);
-              }}
-              hitSlop={8}
-              accessibilityRole="button"
-            >
-              <Text style={styles.link}>{t("forgot.otherEmail")}</Text>
-            </Pressable>
-          </>
-        ) : (
-          <>
-            <PrimaryButton
-              label={t("forgot.send")}
-              loading={loading}
-              disabled={!email.trim()}
-              onPress={send}
-            />
-            <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="button">
-              <Text style={styles.link}>{t("common.backToSignIn")}</Text>
-            </Pressable>
-          </>
-        )}
-      </ScrollView>
-    </KeyboardAvoidingView>
+        </>
+      ) : (
+        <>
+          <PrimaryButton
+            size="auth"
+            label={t("forgot.send")}
+            testID="forgot-send"
+            loading={loading}
+            disabled={!email.trim()}
+            onPress={send}
+          />
+          <SwitchLink
+            question={t("forgot.remember")}
+            action={t("signIn.link")}
+            testID="forgot-back-link"
+            onPress={() => router.back()}
+          />
+        </>
+      )}
+    </AuthFrame>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.sand },
-  content: { flexGrow: 1, justifyContent: "center", padding: 24, gap: 16 },
-  hero: { marginBottom: 8, gap: 8 },
-  title: { fontSize: 28, fontFamily: fonts.displayBold, color: colors.pineTeal },
-  subtitle: { fontSize: 15, lineHeight: 22, color: colors.mutedInk },
   sentCard: {
     alignItems: "center",
     gap: 10,
-    padding: 24,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.cardCream,
-    marginBottom: 8,
+    paddingVertical: 4,
   },
   sentTitle: {
     fontFamily: fonts.displayBold,
-    fontSize: 22,
+    fontSize: 18,
+    lineHeight: 26,
     color: colors.ink,
     textAlign: "center",
   },
-  sentBody: { fontSize: 15, lineHeight: 22, color: colors.ink, textAlign: "center" },
-  sentHint: { fontSize: 13, lineHeight: 19, color: colors.mutedInk, textAlign: "center" },
+  sentBody: { fontSize: 13, lineHeight: 20, color: colors.ink, textAlign: "center" },
+  sentHint: { fontSize: 12, lineHeight: 18, color: colors.mutedInk, textAlign: "center" },
   strong: { fontWeight: "700" },
-  errorText: { fontSize: 14, lineHeight: 20, color: colors.terracottaInk },
-  link: {
-    textAlign: "center",
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.pineTeal,
-    textDecorationLine: "underline",
-  },
+  errorText: { fontSize: 13, lineHeight: 19, color: colors.terracottaInk },
 });

@@ -1,12 +1,30 @@
 import { useRef, useState } from "react";
-import { Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
+import {
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  View,
+  type TextInput as NativeTextInput,
+} from "react-native";
 import { router } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { useBackToClose } from "@/hooks/use-back-to-close";
+import { inviteCodeFieldProps, useInviteCheck } from "@/hooks/use-invite-check";
 import { useT } from "@/lib/i18n/locale-context";
+import { INVITE_CODE_LENGTH, inviteCodeFromInput } from "@/lib/invite-code";
+import { cleanNoticeText, noticeHasReason } from "@/lib/notice-reason";
 import { KeyboardScrollView } from "@/components/ui/keyboard-screen";
-import { colors, fonts } from "@/lib/theme";
-import { formatDateFil, formatHoursMinutes, formatPeso, formatShiftTime } from "@/lib/format";
+import { colors, space, type } from "@/lib/theme";
+import { formatDateFil, formatHoursMinutes, formatShiftTime } from "@/lib/format";
+import {
+  buildRecordRows,
+  formatMoney,
+  joinRange,
+  livingArrangementKey,
+  type RecordRowInput,
+} from "@/lib/record-rows";
 import {
   leaveTakenText,
   recordShareText,
@@ -30,12 +48,15 @@ import {
 } from "@/services/api/record";
 import { getMyCoveredTeams, getMyWorkplaces } from "@/services/api/workplaces";
 import { loadRecordPdfInput, shareRecordPdf } from "@/services/record-export";
-import { PrivacyAccountCard } from "@/components/features/account/privacy-account-card";
-import { LanguageMenu } from "@/components/features/account/language-menu";
-import { SignOutButton } from "@/components/features/account/sign-out-button";
+import { MemberHeader } from "@/components/features/shell/member-header";
 import { PaymentConfirmations } from "@/components/features/pay/payment-confirmations";
 import { DateTimeField } from "@/components/ui/date-time-field";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { Card } from "@/components/ui/card";
+import { HelpStrip } from "@/components/ui/help-strip";
+import { HelpTip } from "@/components/ui/help-tip";
 import { PrimaryButton } from "@/components/ui/primary-button";
+import { RecordRow } from "@/components/ui/record-row";
 import { TextField } from "@/components/ui/text-field";
 import { Text } from "@/components/ui/text";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -51,8 +72,6 @@ const FLAG_FIELDS: { value: TermsFlagField; label: MessageKey }[] = [
   { value: "employment", label: "record.flagEmployment" },
   { value: "other", label: "record.flagOther" },
 ];
-
-const INVITE_CODE_LENGTH = 6;
 
 const shortDate = formatDateFil;
 /** A "YYYY-MM-DD" column as that calendar day on the phone. */
@@ -76,6 +95,31 @@ const longDate = (value: string) => formatDateFil(asDay(value));
  * next one with an invite code.
  */
 export default function RecordScreen() {
+  const t = useT();
+  const { session } = useSession();
+  const employmentsQuery = useQuery({
+    queryKey: ["my-employments", session?.user.id],
+    queryFn: getMyEmployments,
+    enabled: Boolean(session),
+  });
+  const current = (employmentsQuery.data ?? []).find((e) => e.status === "ACTIVE") ?? null;
+  return (
+    <View style={styles.screen}>
+      <MemberHeader
+        title={t("tabs.record")}
+        accent={t("shell.accentRecord")}
+        tip={{
+          title: t("tabs.record"),
+          body: current ? t("record.angTrabahoAtSahodMo") : t("record.nanditoPaRinAngRecord"),
+          label: t("shell.tipLabel", { title: t("tabs.record") }),
+        }}
+      />
+      <RecordContent />
+    </View>
+  );
+}
+
+function RecordContent() {
   const { session } = useSession();
   const scrollRef = useRef<ScrollView>(null);
   const pull = usePullRefresh();
@@ -88,12 +132,6 @@ export default function RecordScreen() {
   const employments = employmentsQuery.data ?? [];
   const current = employments.find((e) => e.status === "ACTIVE") ?? null;
   const past = employments.filter((e) => e.status === "INACTIVE");
-  // The same read as CurrentRecord's, from the cache: has she given notice?
-  const currentTermsQuery = useQuery({
-    queryKey: ["terms-on-file", current?.helperId],
-    queryFn: () => getMyTermsOnFile(current?.helperId as string),
-    enabled: Boolean(current),
-  });
 
   return (
     <KeyboardScrollView
@@ -103,11 +141,6 @@ export default function RecordScreen() {
       keyboardShouldPersistTaps="handled"
       refreshControl={pull.control}
     >
-      <Text style={styles.header}>{t("tabs.record")}</Text>
-      <Text style={styles.sub}>
-        {current ? t("record.angTrabahoAtSahodMo") : t("record.nanditoPaRinAngRecord")}
-      </Text>
-
       {employmentsQuery.isLoading ? (
         <Skeleton header={false} lines={4} />
       ) : employmentsQuery.isError && !employmentsQuery.data ? (
@@ -129,17 +162,7 @@ export default function RecordScreen() {
           <PaymentConfirmations />
           {current ? <CurrentRecord employment={current} /> : <JoinHouseholdCard />}
           {past.length > 0 ? <PastEmployments past={past} /> : null}
-          <PrivacyAccountCard
-            employed={current !== null}
-            noticeGiven={Boolean(currentTermsQuery.data?.noticeLastDay)}
-          />
         </>
-      )}
-      <LanguageMenu onOpen={() => scrollRef.current?.scrollToEnd({ animated: true })} />
-      {/* Here as well as My Pay: My Record is the one tab that always opens,
-          even with no household, so she can always sign out. */}
-      {employmentsQuery.isLoading ? null : (
-        <SignOutButton onConfirmShown={() => scrollRef.current?.scrollToEnd({ animated: true })} />
       )}
     </KeyboardScrollView>
   );
@@ -150,38 +173,55 @@ function JoinHouseholdCard() {
   const t = useT();
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const inputRef = useRef<NativeTextInput>(null);
+  const { checking, check } = useInviteCheck();
 
-  const submit = () => {
-    const trimmed = code.trim().toUpperCase();
-    if (trimmed.length !== INVITE_CODE_LENGTH) {
-      setError(t("record.kailanganCharactersAngInviteCode", { INVITE_CODE_LENGTH }));
+  // Same as the sign-up code step: the code is looked up here, and the terms
+  // page opens only for one that resolved (QA 2026-12-02 F-03).
+  const submit = async () => {
+    const result = await check(
+      code,
+      t("record.kailanganCharactersAngInviteCode", { INVITE_CODE_LENGTH }),
+    );
+    // Busy: a lookup is already out. Stale: she left, or asked again, while it ran.
+    if (result.status === "busy" || result.status === "stale") return;
+    if (result.status === "error") {
+      setError(result.message);
+      inputRef.current?.focus();
       return;
     }
     setError(null);
-    router.push({ pathname: "/(auth)/review-terms", params: { code: trimmed } });
+    router.push({ pathname: "/(auth)/review-terms", params: { code } });
   };
 
   return (
-    <View style={styles.card}>
-      <Text style={styles.cardTitle}>{t("record.walaKangHouseholdNgayon")}</Text>
-      <Text style={styles.cardSub}>{t("record.kapagMayBagoKangEmployer")}</Text>
+    <Card style={styles.cardBody} testID="record-join-card">
+      <CardTitle
+        title={t("record.walaKangHouseholdNgayon")}
+        tip={t("record.kapagMayBagoKangEmployer")}
+      />
       <TextField
         label={t("record.inviteCode")}
         value={code}
+        inputRef={inputRef}
         onChangeText={(text) => {
-          setCode(text.toUpperCase());
+          setCode(inviteCodeFromInput(text));
           setError(null);
         }}
         error={error}
         hint={t("record.6NaLetraAtNumero")}
-        autoCapitalize="characters"
-        autoCorrect={false}
-        maxLength={INVITE_CODE_LENGTH}
+        {...inviteCodeFieldProps}
+        editable={!checking}
         returnKeyType="go"
-        onSubmitEditing={submit}
+        onSubmitEditing={() => void submit()}
       />
-      <PrimaryButton label={t("record.tingnanAngTerms")} onPress={submit} disabled={!code.trim()} />
-    </View>
+      <PrimaryButton
+        label={t("record.tingnanAngTerms")}
+        onPress={() => void submit()}
+        loading={checking}
+        disabled={!code}
+      />
+    </Card>
   );
 }
 
@@ -204,11 +244,10 @@ function PastEmployments({ past }: { past: Employment[] }) {
   };
 
   return (
-    <View style={styles.card}>
-      <Text style={styles.cardTitle}>{t("record.mgaDatingTrabaho")}</Text>
-      <Text style={styles.cardSub}>{t("record.angRecordNaItinagoNg")}</Text>
-      {past.map((e) => (
-        <View key={e.helperId} style={styles.pastItem}>
+    <Card style={styles.cardBody}>
+      <CardTitle title={t("record.mgaDatingTrabaho")} tip={t("record.angRecordNaItinagoNg")} />
+      {past.map((e, i) => (
+        <View key={e.helperId} style={[styles.pastItem, i > 0 && styles.pastDivider]}>
           <Text style={styles.pastTitle}>{e.householdName ?? t("record.household")}</Text>
           <Text style={styles.pastMeta}>
             {e.station} · {shortDate(asDay(e.startedAt))} –{" "}
@@ -226,7 +265,7 @@ function PastEmployments({ past }: { past: Employment[] }) {
           ) : null}
         </View>
       ))}
-    </View>
+    </Card>
   );
 }
 
@@ -263,15 +302,38 @@ function CurrentRecord({ employment }: { employment: Employment }) {
   });
 
   const [flagging, setFlagging] = useState(false);
-  const [field, setField] = useState<TermsFlagField>("wage");
+  // Nothing is chosen until she chooses: a preselected option would let an
+  // untouched form send a notice (QA 2026-12-02 F-02).
+  const [field, setField] = useState<TermsFlagField | null>(null);
   const [note, setNote] = useState("");
+  // Set the moment Send is accepted, before React re-renders the button as
+  // busy, so a fast double tap cannot send twice.
+  const sendingRef = useRef(false);
   const flagMutation = useMutation({
-    mutationFn: () => flagMyTerms(helperId, field, note.trim()),
+    mutationFn: () => flagMyTerms(helperId, field ?? "other", cleanNoticeText(note)),
     onSuccess: () => {
       setFlagging(false);
       setNote("");
+      setField(null);
+    },
+    onSettled: () => {
+      sendingRef.current = false;
     },
   });
+  const canSendFlag = noticeHasReason(field, note);
+  const sendFlag = () => {
+    if (sendingRef.current || flagMutation.isPending) return;
+    // The button is disabled without a reason; the handler refuses too.
+    if (!canSendFlag) return;
+    sendingRef.current = true;
+    flagMutation.mutate();
+  };
+  // Not while Send is out: closing then would hide its result, and a reopened
+  // form would sit on a locked Send. The sheet's scrim and Android Back both land here.
+  const closeFlag = () => {
+    if (flagMutation.isPending) return;
+    setFlagging(false);
+  };
 
   const terms = termsQuery.data;
   const loading = termsQuery.isLoading || payslipsQuery.isLoading || doneQuery.isLoading;
@@ -327,172 +389,221 @@ function CurrentRecord({ employment }: { employment: Employment }) {
     );
   }
 
+  const agreedInputs: RecordRowInput[] = [
+    { id: "job", label: t("record.trabaho"), value: terms.station },
+    {
+      id: "homes",
+      label: t("record.mgaBahay"),
+      value:
+        workplaces.length > 1
+          ? workplaces
+              .map((w) => (w.isHome ? t("record.ditoKaNakaEmploy", { name: w.name }) : w.name))
+              .join(", ")
+          : null,
+    },
+    {
+      id: "team",
+      label: t("record.team"),
+      value: workplaces.some((w) => w.teamName)
+        ? workplaces
+            .filter((w) => w.teamName)
+            .map((w) => (workplaces.length > 1 ? `${w.teamName} (${w.name})` : w.teamName))
+            .join(", ")
+        : terms.team,
+    },
+    {
+      id: "covers",
+      label: t("record.tumutulongDinSa"),
+      value: (coversQuery.data ?? []).length > 0 ? (coversQuery.data ?? []).join(", ") : null,
+    },
+    {
+      id: "labels",
+      label: t("record.mgaLabel"),
+      value: terms.labels.length > 0 ? terms.labels.join(", ") : null,
+    },
+    {
+      id: "living",
+      label: t("record.tirahan"),
+      value: t(livingArrangementKey(terms.employment)),
+    },
+    {
+      id: "shift",
+      label: t("record.shift"),
+      value: joinRange(formatShiftTime(terms.shiftStart), formatShiftTime(terms.shiftEnd)),
+    },
+    {
+      id: "break",
+      label: t("record.break"),
+      value:
+        terms.breakStart && terms.breakEnd
+          ? joinRange(formatShiftTime(terms.breakStart), formatShiftTime(terms.breakEnd))
+          : null,
+    },
+    { id: "restDay", label: t("record.restDay"), value: dayNames()[terms.weeklyRestDay] ?? null },
+    { id: "monthly", label: t("record.sahodKadaBuwan"), value: formatMoney(terms.monthlyRate) },
+    {
+      id: "payday",
+      label: t("record.sweldo"),
+      value:
+        terms.paydayInterval === "semi_monthly"
+          ? t("record.dalawangBesesKadaBuwan")
+          : t("record.isangBesesKadaBuwan"),
+    },
+  ];
+
+  const workInputs: RecordRowInput[] = [
+    { id: "since", label: t("record.nasaRecordMula"), value: longDate(terms.recordSince) },
+    { id: "tasks", label: t("record.mgaNataposNaTask"), value: String(doneQuery.data ?? 0) },
+    {
+      id: "received",
+      label: t("record.sahodNaNatanggap"),
+      value: t("record.payslip", {
+        paidCount: pay.paidCount,
+        count: pay.paidCount,
+        v2: formatMoney(pay.paidTotal) ?? "₱0",
+      }),
+    },
+    {
+      id: "last",
+      label: t("record.hulingSahod"),
+      value: pay.lastPaidAt ? longDate(pay.lastPaidAt) : null,
+    },
+    {
+      id: "statutory",
+      label: t("record.kinaltasParaSaSssPhilhealth"),
+      value: formatMoney(pay.deductedStatutory),
+    },
+    { id: "rest", label: t("record.restNaNakuha"), value: formatHoursMinutes(restTaken) },
+    ...(leaveByYear.length === 0
+      ? [
+          {
+            id: "leave",
+            label: t("record.leaveNaNakuha"),
+            value: leaveTakenText(undefined),
+          },
+        ]
+      : leaveByYear.map((y) => ({
+          id: `leave-${y.year}`,
+          label: t("record.leaveNaNakuha2", { year: y.year }),
+          value: leaveTakenText(y.days),
+        }))),
+  ];
+
   return (
     <>
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>{t("record.mgaKondisyonNaNakaFile")}</Text>
-        <Text style={styles.cardSub}>{t("record.itoAngRecordNgHousehold")}</Text>
-        <Row label={t("record.trabaho")} value={terms.station} />
-        {workplaces.length > 1 ? (
-          <Row
-            label={t("record.mgaBahay")}
-            value={workplaces
-              .map((w) => (w.isHome ? t("record.ditoKaNakaEmploy", { name: w.name }) : w.name))
-              .join(", ")}
-          />
-        ) : null}
-        {workplaces.some((w) => w.teamName) ? (
-          <Row
-            label={t("record.team")}
-            value={workplaces
-              .filter((w) => w.teamName)
-              .map((w) => (workplaces.length > 1 ? `${w.teamName} (${w.name})` : w.teamName))
-              .join(", ")}
-          />
-        ) : terms.team ? (
-          <Row label={t("record.team")} value={terms.team} />
-        ) : null}
-        {(coversQuery.data ?? []).length > 0 ? (
-          <Row label={t("record.tumutulongDinSa")} value={(coversQuery.data ?? []).join(", ")} />
-        ) : null}
-        {terms.labels.length > 0 ? (
-          <Row label={t("record.mgaLabel")} value={terms.labels.join(", ")} />
-        ) : null}
-        <Row
-          label={t("record.tirahan")}
-          value={
-            terms.employment === "live-in"
-              ? "Stay-in"
-              : terms.employment === "live-out"
-                ? "Stay-out"
-                : t("record.hindiNakalagay")
-          }
+      <Card style={styles.cardBody}>
+        <CardTitle
+          title={t("record.mgaKondisyonNaNakaFile")}
+          tip={t("record.itoAngRecordNgHousehold")}
+          size="heading"
+          testID="record-agreed-title"
         />
-        <Row
-          label={t("record.shift")}
-          value={`${formatShiftTime(terms.shiftStart)} – ${formatShiftTime(terms.shiftEnd)}`}
-        />
-        {terms.breakStart && terms.breakEnd ? (
-          <Row
-            label={t("record.break")}
-            value={`${formatShiftTime(terms.breakStart)} – ${formatShiftTime(terms.breakEnd)}`}
-          />
-        ) : null}
-        <Row label={t("record.restDay")} value={dayNames()[terms.weeklyRestDay] ?? "—"} />
-        <Row label={t("record.sahodKadaBuwan")} value={formatPeso(terms.monthlyRate)} />
-        <Row
-          label={t("record.sweldo")}
-          value={
-            terms.paydayInterval === "semi_monthly"
-              ? t("record.dalawangBesesKadaBuwan")
-              : t("record.isangBesesKadaBuwan")
-          }
-        />
+        <View>
+          {buildRecordRows(agreedInputs).map((r) => (
+            <RecordRow key={r.id} label={r.label} value={r.value} divider={r.divider} />
+          ))}
+        </View>
 
         {flagMutation.isSuccess && !flagging ? (
           <Text style={styles.sent}>{t("record.naipadalaMakikitaItoNgManager")}</Text>
         ) : null}
 
-        {flagging ? (
-          <View style={styles.flagForm}>
-            <Text style={styles.flagTitle}>{t("record.alinAngMali")}</Text>
-            <View style={styles.chips}>
-              {FLAG_FIELDS.map((f) => {
-                const selected = f.value === field;
-                return (
-                  <Pressable
-                    key={f.value}
-                    onPress={() => setField(f.value)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    style={[styles.chip, selected && styles.chipSelected]}
-                  >
-                    <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-                      {t(f.label)}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <TextField
-              label={t("record.anoAngTamaKungMeron")}
-              value={note}
-              onChangeText={setNote}
-              placeholder={t("record.hal9000AngNapag")}
-              maxLength={300}
-              multiline
-            />
-            {flagMutation.isError ? (
-              <Text style={styles.error}>{t("record.hindiNaipadalaSubukanUlit")}</Text>
-            ) : null}
-            <PrimaryButton
-              label={t("record.ipadalaSaManager")}
-              loading={flagMutation.isPending}
-              onPress={() => flagMutation.mutate()}
-            />
-            <PrimaryButton
-              label={t("record.huwagNa")}
-              variant="secondary"
-              onPress={() => setFlagging(false)}
-            />
-          </View>
-        ) : (
-          <Pressable
+        {/* The wrapper keeps the old flag-open handle for the QA flows. */}
+        <View testID="notice-flag-open">
+          <HelpStrip
+            testID="record-help-strip"
+            label={t("record.mayMaliSabihinSaManager")}
             onPress={() => {
-              flagMutation.reset();
+              // Never reset a send that is still out: the reset detaches it while
+              // `sendingRef` stays locked, and its late success would close this form.
+              if (!flagMutation.isPending) flagMutation.reset();
               setFlagging(true);
             }}
-            accessibilityRole="button"
-            style={styles.link}
-          >
-            <Text style={styles.linkText}>{t("record.mayMaliSabihinSaManager")}</Text>
-          </Pressable>
-        )}
-      </View>
+          />
+        </View>
+      </Card>
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>{t("record.trabahoAtSahod")}</Text>
-        <Row label={t("record.nasaRecordMula")} value={longDate(terms.recordSince)} />
-        <Row label={t("record.mgaNataposNaTask")} value={String(doneQuery.data ?? 0)} />
-        <Row
-          label={t("record.sahodNaNatanggap")}
-          value={t("record.payslip", {
-            paidCount: pay.paidCount,
-            count: pay.paidCount,
-            v2: formatPeso(pay.paidTotal),
-          })}
+      <BottomSheet visible={flagging} onClose={closeFlag} title={t("record.alinAngMali")}>
+        <View style={styles.flagForm} testID="notice-flag-form">
+          <View style={styles.chips}>
+            {FLAG_FIELDS.map((f) => {
+              const selected = f.value === field;
+              return (
+                <Pressable
+                  key={f.value}
+                  testID={`notice-flag-option-${f.value}`}
+                  onPress={() => setField(f.value)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  style={[styles.chip, selected && styles.chipSelected]}
+                >
+                  <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
+                    {t(f.label)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <TextField
+            label={t("record.anoAngTamaKungMeron")}
+            value={note}
+            onChangeText={setNote}
+            placeholder={t("record.hal9000AngNapag")}
+            hint={canSendFlag ? undefined : t("record.flagNeedsReason")}
+            maxLength={300}
+            multiline
+            testID="notice-flag-note"
+          />
+          {flagMutation.isError ? (
+            <Text style={styles.error}>{t("record.hindiNaipadalaSubukanUlit")}</Text>
+          ) : null}
+          <PrimaryButton
+            label={t("record.ipadalaSaManager")}
+            testID="notice-flag-send"
+            loading={flagMutation.isPending}
+            disabled={!canSendFlag}
+            onPress={sendFlag}
+          />
+          <PrimaryButton
+            label={t("record.huwagNa")}
+            variant="secondary"
+            testID="notice-flag-cancel"
+            disabled={flagMutation.isPending}
+            onPress={closeFlag}
+          />
+        </View>
+      </BottomSheet>
+
+      <Card style={styles.cardBody}>
+        <CardTitle title={t("record.trabahoAtSahod")} />
+        <View>
+          {buildRecordRows(workInputs).map((r) => (
+            <RecordRow key={r.id} label={r.label} value={r.value} divider={r.divider} />
+          ))}
+        </View>
+      </Card>
+
+      <Card style={styles.cardBody}>
+        <PrimaryButton
+          testID="record-download-pdf"
+          label={t("record.iDownloadAngRecordKo")}
+          loading={pdfMutation.isPending}
+          onPress={() => {
+            if (!pdfMutation.isPending) pdfMutation.mutate();
+          }}
         />
-        {pay.lastPaidAt ? (
-          <Row label={t("record.hulingSahod")} value={longDate(pay.lastPaidAt)} />
+        {pdfMutation.isError ? (
+          <Text style={styles.error}>{t("record.hindiNagawaAngPdfSubukan")}</Text>
         ) : null}
-        <Row
-          label={t("record.kinaltasParaSaSssPhilhealth")}
-          value={formatPeso(pay.deductedStatutory)}
+        <PrimaryButton
+          testID="record-share-text"
+          label={t("record.ibahagiBilangText")}
+          variant="secondary"
+          onPress={share}
         />
-        <Row label={t("record.restNaNakuha")} value={formatHoursMinutes(restTaken)} />
-        {leaveByYear.length === 0 ? (
-          <Row label={t("record.leaveNaNakuha")} value={leaveTakenText(undefined)} />
-        ) : (
-          leaveByYear.map((y) => (
-            <Row
-              key={y.year}
-              label={t("record.leaveNaNakuha2", { year: y.year })}
-              value={leaveTakenText(y.days)}
-            />
-          ))
-        )}
-      </View>
+        <Text style={[type.small, styles.footnote]}>{t("record.paraSaLoanVisaO")}</Text>
+      </Card>
 
-      <PrimaryButton
-        label={t("record.iDownloadAngRecordKo")}
-        loading={pdfMutation.isPending}
-        onPress={() => pdfMutation.mutate()}
-      />
-      {pdfMutation.isError ? (
-        <Text style={styles.error}>{t("record.hindiNagawaAngPdfSubukan")}</Text>
-      ) : null}
-      <PrimaryButton label={t("record.ibahagiBilangText")} variant="secondary" onPress={share} />
-      <Text style={styles.footnote}>{t("record.paraSaLoanVisaO")}</Text>
       <NoticeCard
         helperId={helperId}
         noticeLastDay={terms.noticeLastDay}
@@ -535,15 +646,16 @@ function NoticeCard({
     mutationFn: () => withdrawNotice(helperId),
     onSuccess: refresh,
   });
+  useBackToClose(open && !noticeLastDay, () => setOpen(false), give.isPending);
 
   if (noticeLastDay) {
     return (
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>{t("record.nagbigayKaNgAbiso")}</Text>
-        <Text style={styles.cardSub}>
+      <Card style={styles.cardBody}>
+        <CardTitle title={t("record.nagbigayKaNgAbiso")} />
+        <Text style={[type.body, styles.muted]}>
           {t("record.noticeGiven", { date: longDate(noticeLastDay) })}
         </Text>
-        {noticeNote ? <Text style={styles.cardSub}>“{noticeNote}”</Text> : null}
+        {noticeNote ? <Text style={[type.body, styles.muted]}>“{noticeNote}”</Text> : null}
         <PrimaryButton
           label={t("record.bawiinAngAbiso")}
           variant="secondary"
@@ -553,23 +665,30 @@ function NoticeCard({
         {withdraw.isError ? (
           <Text style={styles.error}>{t("record.hindiNabawiSubukanUlit")}</Text>
         ) : null}
-      </View>
+      </Card>
     );
   }
 
   if (!open) {
     return (
-      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" style={styles.link}>
-        <Text style={styles.linkText}>{t("record.aalisKaNaBaMagbigay")}</Text>
-      </Pressable>
+      <Card style={styles.cardBody}>
+        <PrimaryButton
+          testID="record-notice-open"
+          label={t("record.aalisKaNaBaMagbigay")}
+          variant="secondary"
+          onPress={() => setOpen(true)}
+        />
+      </Card>
     );
   }
 
   const today = toIsoDate(new Date());
   return (
-    <View style={styles.card}>
-      <Text style={styles.cardTitle}>{t("record.magbigayNgAbiso")}</Text>
-      <Text style={styles.cardSub}>{t("record.sabihinSaHouseholdKungKailan")}</Text>
+    <Card style={styles.cardBody}>
+      <CardTitle
+        title={t("record.magbigayNgAbiso")}
+        tip={t("record.sabihinSaHouseholdKungKailan")}
+      />
       <DateTimeField
         label={t("record.hulingArawNgTrabaho")}
         mode="date"
@@ -598,64 +717,53 @@ function NoticeCard({
       />
       <PrimaryButton
         label={t("record.huwagNa")}
-        variant="secondary"
+        variant="quiet"
+        disabled={give.isPending}
         onPress={() => setOpen(false)}
       />
-    </View>
+    </Card>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+/** A card's title, with a "?" tip right after it when it has a longer explanation. */
+function CardTitle({
+  title,
+  tip,
+  size = "card",
+  testID,
+}: {
+  title: string;
+  tip?: string;
+  size?: "card" | "heading";
+  testID?: string;
+}) {
+  const t = useT();
   return (
-    <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={styles.rowValue}>{value}</Text>
+    <View style={styles.titleRow}>
+      <Text
+        testID={testID}
+        accessibilityRole="header"
+        style={[size === "heading" ? type.sheetHeading : type.cardTitle, styles.title]}
+      >
+        {title}
+      </Text>
+      {tip ? (
+        <HelpTip kind="question" label={t("shell.tipLabel", { title })} title={title} body={tip} />
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.sand },
-  content: { padding: 16, gap: 12 },
-  header: { fontFamily: fonts.displayBold, fontSize: 22, color: colors.ink },
-  sub: { fontSize: 14, lineHeight: 20, color: colors.mutedInk },
-  savedNote: { fontSize: 13, lineHeight: 18, color: colors.terracottaInk },
-  card: {
-    borderRadius: 24,
-    padding: 16,
-    backgroundColor: colors.cardCream,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: 4,
-  },
-  cardTitle: { fontFamily: fonts.display, fontSize: 18, color: colors.ink },
-  cardSub: { fontSize: 13, lineHeight: 18, color: colors.mutedInk, marginBottom: 4 },
-  row: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    gap: 12,
-    paddingVertical: 10,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  rowLabel: { flexShrink: 1, fontSize: 14, color: colors.mutedInk },
-  rowValue: {
-    flexShrink: 1,
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.ink,
-    textAlign: "right",
-  },
-  sent: { fontSize: 13, color: colors.pineTeal, paddingTop: 8 },
-  link: { minHeight: 44, justifyContent: "center" },
-  linkText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.pineTeal,
-    textDecorationLine: "underline",
-  },
-  flagForm: { gap: 10, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border },
-  flagTitle: { fontSize: 16, fontWeight: "700", color: colors.ink },
+  content: { padding: space.screenSide, gap: space.cardGap },
+  savedNote: { ...type.small, color: colors.terracottaInk },
+  cardBody: { gap: space.cardGap },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  title: { flexShrink: 1, color: colors.ink },
+  muted: { color: colors.mutedInk },
+  sent: { ...type.small, color: colors.pineTeal },
+  flagForm: { gap: 10 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {
     minHeight: 44,
@@ -667,17 +775,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.sand,
   },
   chipSelected: { backgroundColor: colors.pineTeal, borderColor: colors.pineTeal },
-  chipText: { fontSize: 14, fontWeight: "600", color: colors.ink },
+  chipText: { ...type.cardTitle, color: colors.ink },
   chipTextSelected: { color: colors.cardCream },
-  error: { fontSize: 13, color: colors.terracottaInk },
-  pastItem: {
-    gap: 6,
-    paddingTop: 12,
-    marginTop: 4,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  pastTitle: { fontSize: 16, fontWeight: "700", color: colors.ink },
-  pastMeta: { fontSize: 13, color: colors.mutedInk },
-  footnote: { fontSize: 13, lineHeight: 18, color: colors.mutedInk, textAlign: "center" },
+  error: { ...type.small, color: colors.terracottaInk },
+  pastItem: { gap: 6, paddingTop: 4 },
+  pastDivider: { borderTopWidth: 1, borderTopColor: colors.neutralTint, paddingTop: 12 },
+  pastTitle: { ...type.item, color: colors.ink },
+  pastMeta: { ...type.small, color: colors.mutedInk },
+  footnote: { color: colors.mutedInk, textAlign: "center" },
 });

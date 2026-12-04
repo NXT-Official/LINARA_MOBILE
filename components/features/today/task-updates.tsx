@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from "react-nat
 import { Ionicons } from "@expo/vector-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { colors } from "@/lib/theme";
+import { colors, radii, type } from "@/lib/theme";
 import { addTaskComment, deleteTaskComment, getTaskComments } from "@/services/api/ticket-comments";
 import { TextField } from "@/components/ui/text-field";
 import { PrimaryButton } from "@/components/ui/primary-button";
@@ -50,11 +50,11 @@ export function TaskUpdates({ ticketId, myUserId }: { ticketId: string; myUserId
 
   return (
     <View style={styles.wrap}>
-      <Text style={styles.title}>{t("today.mgaUpdate")}</Text>
-      <Text style={styles.sub}>{t("today.makikitaItoNgEmployerMo")}</Text>
+      <Text style={[type.cardTitle, styles.title]}>{t("today.mgaUpdate")}</Text>
+      <Text style={[type.small, styles.sub]}>{t("today.makikitaItoNgManagerMo")}</Text>
 
       {commentsQuery.isLoading ? (
-        <ActivityIndicator color={colors.pineTeal} />
+        <ActivityIndicator color={colors.headerGreen} />
       ) : (
         comments.map((c) => (
           <View key={c.id} style={styles.comment}>
@@ -76,9 +76,9 @@ export function TaskUpdates({ ticketId, myUserId }: { ticketId: string; myUserId
                       t("today.burahinAngUpdate2"),
                       t("today.mawawalaItoSaTaskPara"),
                       [
-                        { text: "Huwag", style: "cancel" },
+                        { text: t("today.huwagNa"), style: "cancel" },
                         {
-                          text: "Burahin",
+                          text: t("today.burahin"),
                           style: "destructive",
                           onPress: () => remove.mutate(c.id),
                         },
@@ -122,17 +122,17 @@ export function TaskUpdates({ ticketId, myUserId }: { ticketId: string; myUserId
 
 const styles = StyleSheet.create({
   wrap: { gap: 8 },
-  title: { fontSize: 15, fontWeight: "700", color: colors.ink },
-  sub: { fontSize: 13, lineHeight: 18, color: colors.mutedInk },
+  title: { color: colors.ink },
+  sub: { color: colors.mutedInk },
   comment: {
-    borderRadius: 12,
+    borderRadius: radii.button,
     padding: 10,
     backgroundColor: colors.sand,
     gap: 2,
   },
   commentHead: { flexDirection: "row", alignItems: "center", gap: 8 },
-  author: { fontSize: 13, fontWeight: "700", color: colors.ink },
-  time: { flex: 1, fontSize: 13, color: colors.mutedInk },
-  body: { fontSize: 14, lineHeight: 20, color: colors.ink },
-  error: { fontSize: 13, color: colors.terracottaInk },
+  author: { ...type.item, color: colors.ink },
+  time: { ...type.small, flex: 1, color: colors.mutedInk },
+  body: { ...type.body, color: colors.ink },
+  error: { ...type.small, color: colors.apricotDeep },
 });

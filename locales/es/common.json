@@ -9,16 +9,13 @@
     "pay": "Mi sueldo",
     "record": "Mi historial"
   },
-  "header": {
-    "pantry": "Despensa y mercado"
-  },
+  "header": {},
   "common": {
     "back": "Volver",
     "sendToManager": "Enviar al encargado",
     "email": "Correo",
     "emailPlaceholder": "p. ej. rosa@gmail.com",
     "password": "Contraseña",
-    "haveAccount": "¿Ya tienes cuenta? Inicia sesión",
     "backToSignIn": "Volver a iniciar sesión",
     "tryAgain": "Reintentar",
     "walaPangNapipili": "nada elegido aún",
@@ -36,7 +33,28 @@
     "failed": "No se pudo cerrar sesión."
   },
   "plan": {
-    "tabClosed": "No está disponible en tu hogar por ahora."
+    "tabNotOnPlan": "no está en el plan de tu hogar"
+  },
+  "shell": {
+    "livingIn": "Interna",
+    "livingOut": "Externa",
+    "noHousehold": "Aún sin hogar",
+    "accountTitle": "Cuenta",
+    "accountOpen": "Cuenta: {name}",
+    "tipLabel": "Acerca de {title}",
+    "switchTitle": "Tus hogares",
+    "switchLabel": "{name}. Cambiar de hogar",
+    "languageRow": "Idioma",
+    "privacyRow": "Política de privacidad y términos",
+    "pantryLockedHeading": "Despensa y compras",
+    "pantryLockedLine": "Todavía no está en el plan de tu hogar.",
+    "pantryLockedBoxTitle": "Tu encargado puede activarlo",
+    "pantryLockedBoxBody": "Solo el encargado del hogar puede cambiar el plan. Pídeselo si quieres usar la Despensa.",
+    "tipPantry": "Lo que hay en casa y la lista de compras.",
+    "tipPay": "A dónde va tu pago, tu descanso acumulado y tus días libres.",
+    "accentWeek": "semana",
+    "accentPay": "sueldo",
+    "accentRecord": "historial"
   },
   "manager": {
     "canTReachYourDashboard": "No se puede abrir tu panel",
@@ -68,7 +86,6 @@
     "done": "Hecha",
     "doing": "En curso",
     "onHold": "En pausa",
-    "toDo": "Por hacer",
     "cancelled": "Cancelada"
   },
   "requestError": {
@@ -87,7 +104,9 @@
     "noShiftHours": "Tu horario aún no está definido, así que no se puede contar el descanso pendiente. Avísale a tu encargado.",
     "alreadyStarted": "Este permiso ya empezó, así que no se puede cancelar.",
     "onPayslip": "Este permiso ya está en un recibo de pago, así que no se puede cancelar.",
-    "alreadyDecided": "Esta solicitud ya fue decidida."
+    "alreadyDecided": "Esta solicitud ya fue decidida.",
+    "payHrHold": "No se puede guardar ahora. Las funciones de pago y recursos humanos están en pausa mientras nos aseguramos de que cumplan la ley. Inténtalo más tarde.",
+    "saveFailed": "No se pudo guardar. Inténtalo de nuevo."
   },
   "serviceError": {
     "offline": "No hay internet. Conéctate primero y vuelve a intentarlo.",

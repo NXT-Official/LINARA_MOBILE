@@ -1,7 +1,9 @@
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
-import { colors, fonts } from "@/lib/theme";
+import { colors, type } from "@/lib/theme";
+import { Card } from "@/components/ui/card";
+import { Chip } from "@/components/ui/chip";
 import { PrimaryButton } from "@/components/ui/primary-button";
 import type { GroceryItemRow, GroceryRun } from "@/services/api/grocery";
 
@@ -45,7 +47,7 @@ export function LeadRunCard({
     );
 
   return (
-    <View style={styles.card}>
+    <Card style={styles.card} testID={`pantry-lead-run-${run.id}`}>
       <View style={styles.head}>
         <View style={styles.headText}>
           <Text style={styles.title}>{run.title}</Text>
@@ -53,11 +55,10 @@ export function LeadRunCard({
             {[run.shopOn && runDay(run.shopOn), `${items.length} item`].filter(Boolean).join(" · ")}
           </Text>
         </View>
-        <View style={[styles.pill, pending && styles.pillPending]}>
-          <Text style={[styles.pillText, pending && styles.pillTextPending]}>
-            {pending ? t("pantry.hinihintayAngManager") : t("pantry.draft")}
-          </Text>
-        </View>
+        <Chip
+          variant={pending ? "apricot" : "grey"}
+          label={pending ? t("pantry.hinihintayAngManager") : t("pantry.draft")}
+        />
       </View>
 
       <View style={styles.list}>
@@ -90,6 +91,7 @@ export function LeadRunCard({
           <PrimaryButton
             label={t("pantry.bawiin")}
             variant="secondary"
+            size="compact"
             onPress={onWithdraw}
             loading={busy}
           />
@@ -99,12 +101,14 @@ export function LeadRunCard({
           <PrimaryButton
             label={t("pantry.burahin")}
             variant="secondary"
+            size="compact"
             onPress={confirmDelete}
             disabled={busy}
             style={styles.action}
           />
           <PrimaryButton
             label={t("pantry.ipaApprove")}
+            size="compact"
             onPress={onSubmit}
             loading={busy}
             disabled={items.length === 0}
@@ -112,18 +116,13 @@ export function LeadRunCard({
           />
         </View>
       )}
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
     gap: 12,
-    borderRadius: 24,
-    padding: 16,
-    backgroundColor: colors.cardCream,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   head: {
     flexDirection: "row",
@@ -134,31 +133,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    fontFamily: fonts.display,
-    fontSize: 18,
+    ...type.cardTitle,
     color: colors.ink,
   },
   sub: {
+    ...type.small,
     marginTop: 2,
-    fontSize: 13,
     color: colors.mutedInk,
-  },
-  pill: {
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    backgroundColor: colors.sand,
-  },
-  pillPending: {
-    backgroundColor: colors.terracottaWash,
-  },
-  pillText: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.mutedInk,
-  },
-  pillTextPending: {
-    color: colors.terracottaInk,
   },
   list: {
     gap: 4,
@@ -170,12 +151,12 @@ const styles = StyleSheet.create({
     minHeight: 36,
   },
   itemName: {
+    ...type.item,
     flex: 1,
-    fontSize: 15,
     color: colors.ink,
   },
   itemQty: {
-    fontSize: 13,
+    ...type.small,
     color: colors.mutedInk,
   },
   iconButton: {

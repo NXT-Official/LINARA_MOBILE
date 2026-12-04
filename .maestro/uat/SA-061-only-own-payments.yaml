@@ -5,11 +5,13 @@ name: SA-061 Only own payments
 tags: [uat, helper]
 ---
 - runFlow: ../common/sign-in-staff.yaml
-- tapOn: "Sahod ko"
+- tapOn:
+    id: "tab-pay"
 - assertNotVisible: "Natanggap mo ba.*"
 - scrollUntilVisible:
     element: "Mga payslip"
 - assertNotVisible: "Oo, natanggap ko"
-- tapOn: "Record ko"
+- tapOn:
+    id: "tab-record"
 - assertNotVisible: "Natanggap mo ba.*"
 - assertNotVisible: "Oo, natanggap ko"

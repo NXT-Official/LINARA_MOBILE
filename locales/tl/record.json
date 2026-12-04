@@ -11,7 +11,7 @@
     "household": "Household",
     "iDownloadAngRecordPdf": "I-download ang record (PDF)",
     "hindiNagawaAngPdfSubukan": "Hindi nagawa ang PDF. Subukan ulit.",
-    "mgaKondisyonNaNakaFile": "Mga kondisyon na naka-file",
+    "mgaKondisyonNaNakaFile": "Ang napagkasunduan ninyo",
     "trabaho": "Trabaho",
     "mgaBahay": "Mga bahay",
     "team": "Team",
@@ -60,7 +60,7 @@
     "sige": "Sige",
     "bakitKungMeron": "Bakit? (kung meron)",
     "burahinAngAccountKo": "Burahin ang account ko",
-    "kapagMayBagoKangEmployer": "Kapag may bago kang employer, i-enter ang invite code na ibibigay nila. Makikita mo muna ang terms bago ka sumali. Bubukas ulit ang Ngayon, Linggo ko, Pantry at Sahod ko pagkasali mo.",
+    "kapagMayBagoKangEmployer": "Kapag may bago kang manager, i-enter ang invite code na ibibigay nila. Makikita mo muna ang terms bago ka sumali. Bubukas ulit ang Ngayon, Linggo ko, Pantry at Sahod ko pagkasali mo.",
     "angRecordNaItinagoNg": "Ang record na itinago ng bawat household. Hindi na ito nagbabago.",
     "itoAngRecordNgHousehold": "Ito ang record ng household tungkol sa trabaho mo. Parehong numero ang nakikita nila.",
     "paraSaLoanVisaO": "Para sa loan, visa, o susunod na trabaho. Nasa phone mo ang PDF at kung saan mo ito i-save, kahit umalis ka sa household na ito. Galing ang lahat ng ito sa record ng household sa Linara.",
@@ -71,12 +71,12 @@
     "noticeGiven": "Huling araw mo: {date}. Nakikita na ito ng manager mo. Sila ang magtatapos ng employment, at doon aayusin ang huling sahod mo.",
     "deletionPending": "Humiling ka noong {date} na burahin ang account mo. Gagawin ito sa loob ng {days} araw. Hanggang doon, gumagana pa rin ang lahat.",
     "deletionWhat": "Mabubura ang login mo, ang profile mo at ang private notes mo, sa loob ng {days} araw. Puwede mo pa itong bawiin hanggang doon.",
-    "kailanganCharactersAngInviteCode": "Kailangan {INVITE_CODE_LENGTH} characters ang invite code, po.",
+    "kailanganCharactersAngInviteCode": "Kailangan ng {INVITE_CODE_LENGTH} na letra o numero ang code, po.",
     "ditoKaNakaEmploy": "{name} (dito ka naka-employ)",
     "hindiNakalagay": "Hindi nakalagay",
     "dalawangBesesKadaBuwan": "Dalawang beses kada buwan",
     "isangBesesKadaBuwan": "Isang beses kada buwan",
-    "payslip": "{paidCount} payslip · {v2}",
+    "payslip": "{paidCount} payslip · {v2}",
     "leaveNaNakuha2": "Leave na nakuha ({year})",
     "flagWage": "Sahod",
     "flagShift": "Oras ng shift",
@@ -85,6 +85,9 @@
     "flagEmployment": "Stay-in / stay-out",
     "flagOther": "Iba pa",
     "walaPa": "Wala pa",
-    "leaveDays": "{count} araw"
+    "leaveDays": "{count} araw",
+    "flagNeedsReason": "Pumili ng isa sa itaas o magsulat ng tala bago ipadala.",
+    "stayIn": "Stay-in",
+    "stayOut": "Stay-out"
   }
 }

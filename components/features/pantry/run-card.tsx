@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { colors, fonts } from "@/lib/theme";
+import { colors, fonts, type } from "@/lib/theme";
+import { Card } from "@/components/ui/card";
 import { parseAmount } from "@/lib/money";
 import { formatPeso } from "@/lib/format";
 import { PrimaryButton } from "@/components/ui/primary-button";
@@ -10,6 +11,7 @@ import type { GroceryItemRow, GroceryRun } from "@/services/api/grocery";
 import { BudgetBar } from "./budget-bar";
 import { PalengkeChecklist } from "./palengke-checklist";
 import { Text, TextInput } from "@/components/ui/text";
+import { useBackToClose } from "@/hooks/use-back-to-close";
 import { useT } from "@/lib/i18n/locale-context";
 import { intlLocale } from "@/lib/i18n/instance";
 
@@ -52,6 +54,8 @@ export function RunCard({
 }) {
   const t = useT();
   const [finishing, setFinishing] = useState(false);
+  // Not while the run is closing: the result must land on the form she is looking at.
+  useBackToClose(finishing, () => setFinishing(false), closing);
   const spent = items.reduce((s, g) => s + (g.bought ? (g.actualCost ?? 0) : 0), 0);
   const expected = run.cashGiven === null ? null : Math.max(0, run.cashGiven - spent);
   // What she typed. Until she types, the field follows the expected change,
@@ -78,7 +82,7 @@ export function RunCard({
   };
 
   return (
-    <View style={styles.card}>
+    <Card style={styles.card} testID={`pantry-run-${run.id}`}>
       <View>
         <Text style={styles.title}>{run.title}</Text>
         <Text style={styles.sub}>
@@ -93,11 +97,15 @@ export function RunCard({
         {run.note ? <Text style={styles.note}>{run.note}</Text> : null}
       </View>
 
-      {run.cashGiven !== null && <BudgetBar spent={spent} budget={run.cashGiven} />}
+      {run.cashGiven !== null && <BudgetBar flat spent={spent} budget={run.cashGiven} />}
 
       <PalengkeChecklist
         items={items}
-        emptyText={t("pantry.walaPangLamanAngRun")}
+        empty={{
+          heading: t("pantry.emptyMarketHeading"),
+          accent: t("pantry.emptyMarketAccent"),
+          lines: [t("pantry.walaPangLamanAngRun")],
+        }}
         canEdit={false}
         savingId={null}
         onToggle={onToggle}
@@ -138,12 +146,14 @@ export function RunCard({
             label={t("pantry.isaraAngRun")}
             onPress={() => void finish()}
             loading={closing}
+            size="compact"
           />
           <PrimaryButton
             label={t("pantry.hindiPa")}
             variant="secondary"
             onPress={() => setFinishing(false)}
             disabled={closing}
+            size="compact"
           />
         </View>
       ) : (
@@ -153,6 +163,7 @@ export function RunCard({
             variant="secondary"
             onPress={onSnap}
             loading={snapping}
+            size="compact"
             style={styles.action}
           />
           <PrimaryButton
@@ -162,45 +173,40 @@ export function RunCard({
               setChangeError(null);
               setFinishing(true);
             }}
+            size="compact"
             style={styles.action}
           />
         </View>
       )}
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
     gap: 12,
-    borderRadius: 24,
-    padding: 16,
-    backgroundColor: colors.cardCream,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   title: {
-    fontFamily: fonts.display,
-    fontSize: 18,
+    ...type.cardTitle,
     color: colors.ink,
   },
   sub: {
+    ...type.small,
     marginTop: 2,
-    fontSize: 13,
     color: colors.mutedInk,
   },
   note: {
+    ...type.body,
     marginTop: 6,
-    fontSize: 14,
     color: colors.ink,
   },
   finish: {
     gap: 8,
   },
   label: {
+    ...type.chip,
     fontSize: 13,
-    fontWeight: "700",
-    color: colors.mutedInk,
+    color: colors.ink,
   },
   changeRow: {
     flexDirection: "row",

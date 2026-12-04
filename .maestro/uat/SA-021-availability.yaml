@@ -6,11 +6,16 @@ name: SA-021 Set availability
 tags: [uat, helper, changes-data]
 ---
 - runFlow: ../common/sign-in-staff.yaml
-- tapOn: "Available nang 1 oras"
+# One switch now ("Available ka ba?"); the 1 hour / 2 hours buttons are gone.
+- tapOn:
+    id: "available-switch"
 - extendedWaitUntil:
-    visible: "Hanggang .*"
+    visible:
+      id: "available-until"
     timeout: 15000
-- tapOn: "Gawing Off"
+- tapOn:
+    id: "available-switch"
 - extendedWaitUntil:
-    visible: "Available nang 1 oras"
+    notVisible:
+      id: "available-until"
     timeout: 15000

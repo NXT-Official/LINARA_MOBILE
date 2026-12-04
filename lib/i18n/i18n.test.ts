@@ -33,15 +33,18 @@ describe("locales", () => {
     for (const l of LOCALES) expect(parseLocale(l.code)).toBe(l.code);
   });
 
-  it("the console's set, with Taglish for Filipino, each named in its own language", () => {
+  it("the console's set, the default shown as Filipino (code tl), each named in its own language", () => {
     expect(LOCALES.map((l) => l.label)).toEqual([
-      "Taglish",
+      "Filipino",
       "English",
       "Español",
       "简体中文",
       "日本語",
     ]);
     expect(localeLabel("ja")).toBe("日本語");
+    // Only the label changed: the code, the stored value and the chip stay.
+    expect(LOCALES[0].code).toBe("tl");
+    expect(localeLabel("tl")).toBe("Filipino");
   });
 });
 
@@ -128,7 +131,7 @@ describe("translate", () => {
 
   it("fills placeholders, and leaves a missing one showing", () => {
     expect(translate("tl", "welcome.codeLength", { count: 6 })).toBe(
-      "Kailangan 6 characters ang invite code, po.",
+      "Kailangan ng 6 na letra o numero ang code, po.",
     );
     expect(translate("en", "language.current", {})).toBe("Language: {language}");
   });
