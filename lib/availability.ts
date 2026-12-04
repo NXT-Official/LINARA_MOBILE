@@ -218,3 +218,14 @@ export function availabilityTap(input: {
   if (input.next) return input.quiet ? "refuse_quiet" : "on";
   return "off";
 }
+
+/**
+ * The one visible line under "Available?". On shift the switch is on and
+ * locked, so the line says why instead of asking her to turn it on (phone QA
+ * 2026-12-04: the reason was only in the screen-reader hint).
+ */
+export function availabilityLineKey(
+  view: AvailabilitySwitchView,
+): "today.availableOnShiftHint" | "today.availableHint" {
+  return view.hintKey ?? "today.availableHint";
+}

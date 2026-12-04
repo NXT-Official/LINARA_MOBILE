@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   AVAILABLE_HOURS,
   OFF_AVAILABILITY,
+  availabilityLineKey,
   availabilitySwitch,
   availabilityTap,
   deriveRosaStatus,
@@ -143,6 +144,36 @@ describe("availabilitySwitch", () => {
       busy: true,
     });
     expect(v).toMatchObject({ value: true, busy: true });
+  });
+});
+
+describe("availabilityLineKey (the visible line under the question)", () => {
+  const now = new Date(2026, 9, 2, 18, 0).getTime();
+  const base = { until: null, now, busy: false, quiet: false } as const;
+
+  it('on shift: says why the switch is on and locked, not "turn on" (phone QA 2026-12-04)', () => {
+    const v = availabilitySwitch({ ...base, status: "on_shift" });
+    expect(availabilityLineKey(v)).toBe("today.availableOnShiftHint");
+  });
+
+  it("on shift while busy or in quiet hours: still the on-shift line", () => {
+    const v = availabilitySwitch({ ...base, status: "on_shift", busy: true, quiet: true });
+    expect(availabilityLineKey(v)).toBe("today.availableOnShiftHint");
+  });
+
+  it("off shift, on or off, quiet or day off: the turn-on line", () => {
+    for (const status of ["off", "available"] as const) {
+      for (const quiet of [false, true]) {
+        const v = availabilitySwitch({
+          ...base,
+          status,
+          until: now + 60_000,
+          quiet,
+          timeOff: !quiet,
+        });
+        expect(availabilityLineKey(v)).toBe("today.availableHint");
+      }
+    }
   });
 });
 

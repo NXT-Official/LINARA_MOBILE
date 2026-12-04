@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
 
 import {
+  availabilityLineKey,
   availabilitySwitch,
   availabilityTap,
   shownSwitchValue,
@@ -101,7 +102,7 @@ export function AvailableCard({
     <View style={styles.panel}>
       <View style={styles.texts}>
         <Text style={styles.title}>{label}</Text>
-        <Text style={styles.line}>{t("today.availableHint")}</Text>
+        <Text style={styles.line}>{t(availabilityLineKey(view))}</Text>
         {shown && view.untilLabelInput !== null ? (
           <Text style={styles.until} testID="available-until">
             {t("today.availableOnUntil", {
