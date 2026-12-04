@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 
 import { useBackToClose } from "@/hooks/use-back-to-close";
 import { authMetrics as m, authScale, colors } from "@/lib/theme";
+import { languageMenuPlacement } from "@/lib/language-menu-placement";
 import { LOCALES, localeChipCode, localeLabel } from "@/lib/i18n/locales";
 import { useLocale, useT } from "@/lib/i18n/locale-context";
 import { Text } from "@/components/ui/text";
@@ -13,6 +14,8 @@ const CHIP_FALLBACK_TOP = 96;
 /** Gap between the chip and the list under it, and the list's margin to the screen's edges. */
 const LIST_GAP = 8;
 const SCREEN_MARGIN = 16;
+/** One language row; also what the placement rule counts with. */
+const OPTION_MIN_HEIGHT = 44;
 
 /**
  * Picks the app's language, as the Business Console's menu does. The inline
@@ -44,7 +47,7 @@ export function LanguageMenu({
   const k = authScale(windowWidth);
   const chipRef = useRef<View>(null);
   // Where the chip sits in the window, measured when the menu opens.
-  const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null);
+  const [anchor, setAnchor] = useState<{ top: number; height: number; right: number } | null>(null);
 
   // The inline list has no window of its own: Back must close it first, and
   // only on the screen she is looking at (the hook's focus check).
@@ -61,28 +64,43 @@ export function LanguageMenu({
       return;
     }
     const node = chipRef.current;
-    const show = (top: number, right: number) => {
-      setAnchor({ top, right });
+    const show = (top: number, height: number, right: number) => {
+      setAnchor({ top, height, right });
       setOpen(true);
     };
-    if (!node) return show(CHIP_FALLBACK_TOP, 16);
+    // NaN = not measured: languageMenuPlacement then drops the list at CHIP_FALLBACK_TOP.
+    if (!node) return show(Number.NaN, 0, 16);
     node.measureInWindow((x, y, w, h) => {
       // Measuring can report zeros before layout; fall back to a sane spot.
-      if (!w && !h) return show(CHIP_FALLBACK_TOP, 16);
-      show(y + h + LIST_GAP, Math.max(SCREEN_MARGIN, windowWidth - (x + w)));
+      if (!w && !h) return show(Number.NaN, 0, 16);
+      show(y, h, Math.max(SCREEN_MARGIN, windowWidth - (x + w)));
     });
   };
 
-  // Room under the anchor down to the bottom margin (at least a couple of rows).
-  const top = anchor?.top ?? CHIP_FALLBACK_TOP;
-  const maxHeight = Math.max(100, windowHeight - top - SCREEN_MARGIN);
+  // Under the chip, or above it when the rows do not fit there (lib/language-menu-placement.ts).
+  const placement = languageMenuPlacement({
+    chipTop: anchor?.top ?? Number.NaN,
+    chipHeight: anchor?.height ?? 0,
+    windowHeight,
+    rows: LOCALES.length,
+    rowHeight: OPTION_MIN_HEIGHT,
+    gap: LIST_GAP,
+    margin: SCREEN_MARGIN,
+    fallbackTop: CHIP_FALLBACK_TOP,
+  });
+  const maxHeight = placement.maxHeight;
+  const anchorStyle = anchor
+    ? placement.side === "below"
+      ? { top: placement.offset, right: anchor.right }
+      : { top: undefined, bottom: placement.offset, right: anchor.right }
+    : null;
   const Rows = chip ? ScrollView : View;
   const list = (
     <View
       style={[
         styles.list,
         chip && styles.chipList,
-        chip && anchor ? anchor : null,
+        chip ? anchorStyle : null,
         chip && { maxWidth: windowWidth - 2 * SCREEN_MARGIN },
       ]}
       accessibilityRole="radiogroup"
@@ -236,7 +254,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    minHeight: 44,
+    minHeight: OPTION_MIN_HEIGHT,
     paddingHorizontal: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
