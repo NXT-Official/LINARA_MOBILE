@@ -92,6 +92,7 @@
     "leaveDays_other": "{count} días",
     "flagNeedsReason": "Elige una opción arriba o escribe una nota antes de enviar.",
     "stayIn": "Interna",
-    "stayOut": "Externa"
+    "stayOut": "Externa",
+    "chatSupport": "Chatear con soporte"
   }
 }

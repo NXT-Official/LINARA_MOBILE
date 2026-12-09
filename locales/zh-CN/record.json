@@ -88,6 +88,7 @@
     "leaveDays": "{count} 天",
     "flagNeedsReason": "发送前请先在上方选一项，或写一条备注。",
     "stayIn": "住家",
-    "stayOut": "不住家"
+    "stayOut": "不住家",
+    "chatSupport": "联系客服"
   }
 }

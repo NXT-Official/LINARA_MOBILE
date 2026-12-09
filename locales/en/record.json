@@ -90,6 +90,7 @@
     "leaveDays_other": "{count} days",
     "flagNeedsReason": "Pick one above or write a note before sending.",
     "stayIn": "Stay-in",
-    "stayOut": "Stay-out"
+    "stayOut": "Stay-out",
+    "chatSupport": "Chat with support"
   }
 }
