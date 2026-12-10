@@ -4,7 +4,10 @@ import * as Notifications from "expo-notifications";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { supabase } from "@/services/supabase";
-import { tr } from "./i18n/instance";
+import { i18n, tr } from "./i18n/instance";
+import { parseLocale, type Locale } from "./i18n/locales";
+import { createPushRegistrar } from "./push-locale";
+import { withTimeout } from "./request-timeout";
 
 /**
  * Push notifications (../LINARA/KNOWN_GAPS.md O7). The web app decides when to
@@ -22,6 +25,20 @@ export const ALERTS_CHANNEL = "alerts";
 
 const TOKEN_KEY = "linara.pushToken";
 
+/**
+ * Sends her app language with the token, so pushes come in that language
+ * (../LINARA/supabase/add-push-locale.sql; lib/push-locale.ts). One queue for
+ * every register/unregister call, so they land in the order made.
+ */
+const registrar = createPushRegistrar({
+  rpc: (fn, args, signal) => supabase.rpc(fn, args).abortSignal(signal),
+  platform: Platform.OS === "ios" ? "ios" : "android",
+  storedToken: () => AsyncStorage.getItem(TOKEN_KEY),
+});
+
+/** The language the app is showing now. */
+const appLocale = (): Locale => parseLocale(i18n.language);
+
 // Shown while the app is open too: an emergency shouldn't wait for her to
 // notice the screen changed.
 Notifications.setNotificationHandler({
@@ -35,7 +52,8 @@ Notifications.setNotificationHandler({
 
 /**
  * Asks once for permission, gets this phone's Expo push token and records it
- * against her account. Safe to call on every app open: the server upserts.
+ * against her account, with the app's language. Safe to call on every app
+ * open: the server upserts.
  */
 export async function registerForPush(): Promise<void> {
   try {
@@ -56,21 +74,32 @@ export async function registerForPush(): Promise<void> {
     const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
     const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
 
-    const { error } = await supabase.rpc("register_push_token", {
-      p_token: token,
-      p_platform: Platform.OS === "ios" ? "ios" : "android",
+    await registrar.register(token, appLocale(), async () => {
+      // Expo can hand this phone a new token (e.g. after its push credentials
+      // rotate); the old one would otherwise sit on her account unused.
+      const previous = await AsyncStorage.getItem(TOKEN_KEY);
+      if (previous && previous !== token) {
+        await withTimeout((signal) =>
+          supabase.rpc("unregister_push_token", { p_token: previous }).abortSignal(signal),
+        );
+      }
+      await AsyncStorage.setItem(TOKEN_KEY, token);
     });
-    if (error) throw new Error(error.message);
-
-    // Expo can hand this phone a new token (e.g. after its push credentials
-    // rotate); the old one would otherwise sit on her account unused.
-    const previous = await AsyncStorage.getItem(TOKEN_KEY);
-    if (previous && previous !== token) {
-      await supabase.rpc("unregister_push_token", { p_token: previous });
-    }
-    await AsyncStorage.setItem(TOKEN_KEY, token);
   } catch (err) {
     console.warn("[push] Not registered for notifications:", err);
+  }
+}
+
+/**
+ * She switched language (or the app finished reading her saved choice):
+ * tells the server, so the next push is in it. Only when this phone already
+ * registered a token: never asks for permission or fetches a token.
+ */
+export async function updatePushLocale(locale: Locale): Promise<void> {
+  try {
+    await registrar.languageChanged(locale);
+  } catch (err) {
+    console.warn("[push] Language not updated for notifications:", err);
   }
 }
 
@@ -80,10 +109,15 @@ export async function registerForPush(): Promise<void> {
  */
 export async function unregisterForPush(): Promise<void> {
   try {
-    const token = await AsyncStorage.getItem(TOKEN_KEY);
-    if (!token) return;
-    await supabase.rpc("unregister_push_token", { p_token: token });
-    await AsyncStorage.removeItem(TOKEN_KEY);
+    await registrar.run(async () => {
+      registrar.forget();
+      const token = await AsyncStorage.getItem(TOKEN_KEY);
+      if (!token) return;
+      await withTimeout((signal) =>
+        supabase.rpc("unregister_push_token", { p_token: token }).abortSignal(signal),
+      );
+      await AsyncStorage.removeItem(TOKEN_KEY);
+    });
   } catch (err) {
     console.warn("[push] Token not removed:", err);
   }
