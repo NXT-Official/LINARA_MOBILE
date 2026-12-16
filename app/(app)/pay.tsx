@@ -1,11 +1,11 @@
 import { useRef } from "react";
-import { ScrollView, StyleSheet } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useT } from "@/lib/i18n/locale-context";
 import { KeyboardScrollView } from "@/components/ui/keyboard-screen";
 import { PAY_HR_ENABLED } from "@/lib/pay-hr";
-import { colors, fonts } from "@/lib/theme";
+import { colors, space } from "@/lib/theme";
 import { getHouseholdCutoff } from "@/services/api/cutoff";
 import { getMyHelperProfile } from "@/services/api/helper-profile";
 import { getMyLedgerEntries, restOwedMinutes } from "@/services/api/ledger";
@@ -29,8 +29,7 @@ import {
   type LeaveKind,
   type LeaveReason,
 } from "@/services/api/leave";
-import { LeaveRequestForm } from "@/components/features/pay/leave-request-form";
-import { RestOffRequestForm } from "@/components/features/pay/rest-off-request-form";
+import { TimeOffCard } from "@/components/features/pay/time-off-card";
 import { DigitalPayslip } from "@/components/features/pay/digital-payslip";
 import { PaymentConfirmations } from "@/components/features/pay/payment-confirmations";
 import { PayoutAccountCard } from "@/components/features/pay/payout-account-card";
@@ -38,8 +37,7 @@ import { UnpaidPeriods } from "@/components/features/pay/unpaid-periods";
 import { PayslipHistory } from "@/components/features/pay/payslip-history";
 import { RestOwedCounter } from "@/components/features/pay/rest-owed-counter";
 import { ValeRequestForm } from "@/components/features/pay/vale-request-form";
-import { SignOutButton } from "@/components/features/account/sign-out-button";
-import { Text } from "@/components/ui/text";
+import { MemberHeader } from "@/components/features/shell/member-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadError } from "@/components/ui/load-error";
 import { usePullRefresh } from "@/hooks/use-pull-refresh";
@@ -50,6 +48,24 @@ import { usePullRefresh } from "@/hooks/use-pull-refresh";
  * `ledger_entries`, and `vales` for the signed-in helper.
  */
 export default function PayScreen() {
+  const t = useT();
+  return (
+    <View style={styles.screen}>
+      <MemberHeader
+        title={t("tabs.pay")}
+        accent={t("shell.accentPay")}
+        tip={{
+          title: t("tabs.pay"),
+          body: t("shell.tipPay"),
+          label: t("shell.tipLabel", { title: t("tabs.pay") }),
+        }}
+      />
+      <PayContent />
+    </View>
+  );
+}
+
+function PayContent() {
   const queryClient = useQueryClient();
   const scrollRef = useRef<ScrollView>(null);
   const pull = usePullRefresh();
@@ -221,8 +237,6 @@ export default function PayScreen() {
       keyboardShouldPersistTaps="handled"
       refreshControl={pull.control}
     >
-      <Text style={styles.header}>{t("tabs.pay")}</Text>
-
       {profileQuery.isLoading ? (
         <Skeleton header={false} />
       ) : profileQuery.isError || !profileQuery.data ? (
@@ -270,39 +284,37 @@ export default function PayScreen() {
             <RestOwedCounter minutes={restBalanceQuery.data ?? restMinutes} />
           )}
 
-          {!restBalanceQuery.isLoading && (
-            <RestOffRequestForm
-              balanceMinutes={restBalanceQuery.data ?? 0}
-              requests={restOffQuery.data ?? []}
-              submitting={restOffMutation.isPending}
-              onSubmit={(restDate, startTime, endTime, note) =>
-                restOffMutation.mutate({ restDate, startTime, endTime, note })
-              }
-              onCancel={(requestId) => restOffCancelMutation.mutate(requestId)}
-              cancellingId={
-                restOffCancelMutation.isPending ? (restOffCancelMutation.variables ?? null) : null
-              }
+          {restBalanceQuery.isLoading || leaveQuery.isLoading ? (
+            <Skeleton header={false} lines={2} />
+          ) : (
+            <TimeOffCard
               // The household's civil date from Postgres, never the device's --
               // a phone with a wrong date must not decide what "past" means.
-              householdToday={cutoffQuery.data?.today}
-            />
-          )}
-
-          {!leaveQuery.isLoading && (
-            <LeaveRequestForm
-              sil={silQuery.data}
-              restOwedMinutes={restBalanceQuery.data ?? 0}
-              weeklyRestDay={profileQuery.data.weeklyRestDay}
-              leave={leaveQuery.data ?? []}
               householdToday={householdToday}
-              submitting={leaveMutation.isPending}
-              error={(leaveCancelMutation.error ?? leaveAckMutation.error)?.message ?? null}
-              onSubmit={(kind, reason, startDate, endDate, note) =>
-                leaveMutation.mutateAsync({ kind, reason, startDate, endDate, note })
-              }
-              onCancel={(id) => leaveCancelMutation.mutate(id)}
-              onAck={(id, ack) => leaveAckMutation.mutate({ id, ack })}
-              busyId={leaveBusyId}
+              restOff={{
+                balanceMinutes: restBalanceQuery.data ?? 0,
+                requests: restOffQuery.data ?? [],
+                submitting: restOffMutation.isPending,
+                onSubmit: (restDate, startTime, endTime, note) =>
+                  restOffMutation.mutate({ restDate, startTime, endTime, note }),
+                onCancel: (requestId) => restOffCancelMutation.mutate(requestId),
+                cancellingId: restOffCancelMutation.isPending
+                  ? (restOffCancelMutation.variables ?? null)
+                  : null,
+              }}
+              leave={{
+                sil: silQuery.data,
+                restOwedMinutes: restBalanceQuery.data ?? 0,
+                weeklyRestDay: profileQuery.data.weeklyRestDay,
+                requests: leaveQuery.data ?? [],
+                submitting: leaveMutation.isPending,
+                error: (leaveCancelMutation.error ?? leaveAckMutation.error)?.message ?? null,
+                onSubmit: (kind, reason, startDate, endDate, note) =>
+                  leaveMutation.mutateAsync({ kind, reason, startDate, endDate, note }),
+                onCancel: (id) => leaveCancelMutation.mutate(id),
+                onAck: (id, ack) => leaveAckMutation.mutate({ id, ack }),
+                busyId: leaveBusyId,
+              }}
             />
           )}
 
@@ -317,8 +329,6 @@ export default function PayScreen() {
           )}
         </>
       )}
-
-      <SignOutButton onConfirmShown={() => scrollRef.current?.scrollToEnd({ animated: true })} />
     </KeyboardScrollView>
   );
 }
@@ -329,12 +339,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.sand,
   },
   content: {
-    padding: 16,
-    gap: 16,
-  },
-  header: {
-    fontFamily: fonts.displayBold,
-    fontSize: 22,
-    color: colors.ink,
+    padding: space.screenSide,
+    gap: space.cardGap,
   },
 });

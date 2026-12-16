@@ -1,13 +1,17 @@
 import { useRef, useState } from "react";
-import { Keyboard, ScrollView, StyleSheet, View } from "react-native";
+import { Keyboard, ScrollView, StyleSheet } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { KeyboardScreen } from "@/components/ui/keyboard-screen";
-import { colors } from "@/lib/theme";
-import { OFF_AVAILABILITY, type ManualAvailability } from "@/lib/availability";
+import { colors, space, type } from "@/lib/theme";
+import { AVAILABLE_HOURS, OFF_AVAILABILITY, type ManualAvailability } from "@/lib/availability";
 import { useRosaAvailability } from "@/hooks/use-rosa-availability";
 import { useRealtimeSubscription } from "@/hooks/use-realtime-subscription";
-import { DignityHeader } from "@/components/features/today/dignity-header";
+import { MemberHeader } from "@/components/features/shell/member-header";
+import { ShiftCard } from "@/components/features/today/shift-card";
+import { NoTasksCard } from "@/components/features/today/no-tasks-card";
+import { TodayTaskSheet } from "@/components/features/today/today-task-sheet";
+import { TaskUpdates } from "@/components/features/today/task-updates";
 import { ActiveFocusCard } from "@/components/features/today/active-focus-card";
 import { RunLink } from "@/components/features/pantry/run-link";
 import { DayCloseCard, type CloseReason } from "@/components/features/today/day-close-card";
@@ -36,6 +40,7 @@ import {
   editMyTicket,
   getFocusTasks,
   getTodayProgress,
+  getTodayTasks,
   startTicket,
   type FocusTask,
 } from "@/services/api/tickets";
@@ -54,10 +59,12 @@ import { useT } from "@/lib/i18n/locale-context";
 import { intlLocale } from "@/lib/i18n/instance";
 
 /**
- * Today tab (roadmap Story 7). Hosts the Dignity Header (Story 5), the
- * Active Focus Card with its swipable SOP deck, and the Quick
- * Utos feed, all kept live via useRealtimeSubscription's postgres_changes
- * listeners invalidating the relevant query.
+ * Today tab (roadmap Story 7; member reference pages 6, 9 and 10). The shift
+ * card sits in the green header with the "Available?" switch; below it the
+ * Focus / List / Hours switch, the Quick Utos feed, the day's tasks (opening
+ * the task sheet) and her private notes, all kept live via
+ * useRealtimeSubscription's postgres_changes listeners invalidating the
+ * relevant query.
  */
 export default function TodayScreen() {
   const t = useT();
@@ -129,6 +136,7 @@ export default function TodayScreen() {
 
   const invalidateProfile = () =>
     queryClient.invalidateQueries({ queryKey: ["my-helper-profile"] });
+  // The profile is refetched before these resolve, so the switch settles on what was saved.
   const setAvailableMutation = useMutation({
     mutationFn: (hours: number) => setHelperAvailability(helperId as string, hours),
     onSuccess: invalidateProfile,
@@ -137,6 +145,12 @@ export default function TodayScreen() {
     mutationFn: () => setHelperOff(helperId as string),
     onSuccess: invalidateProfile,
   });
+  // The "Available?" switch: on is the longest the old buttons offered, off ends it now.
+  const setAvailable = async (on: boolean) => {
+    if (!helperId) throw new Error("no profile");
+    if (on) await setAvailableMutation.mutateAsync(AVAILABLE_HOURS);
+    else await setOffMutation.mutateAsync();
+  };
 
   // Every open task today; the card shows one and she swipes between them.
   // The key keeps its old name so other screens' refreshes still reach it.
@@ -147,6 +161,21 @@ export default function TodayScreen() {
   });
   // The task she swiped to; null follows pickFocus's choice.
   const [chosenId, setChosenId] = useState<string | null>(null);
+
+  // The whole day, for the task sheet when a row of the list is opened. Same key
+  // as TodayTaskList, so it is one fetch.
+  const todayTasksQuery = useQuery({
+    queryKey: ["today-tasks", helperId],
+    queryFn: () => getTodayTasks(helperId as string),
+    enabled: Boolean(helperId),
+  });
+  // The task whose sheet is open. The id stays after it closes so the sheet can slide away.
+  const [sheetId, setSheetId] = useState<string | null>(null);
+  const [sheetVisible, setSheetVisible] = useState(false);
+  const openSheet = (id: string) => {
+    setSheetId(id);
+    setSheetVisible(true);
+  };
 
   const progressQuery = useQuery({
     queryKey: ["today-progress", helperId],
@@ -305,7 +334,7 @@ export default function TodayScreen() {
   const editMutation = useMutation({
     mutationFn: async ({ task, edit }: { task: FocusTask; edit: TaskEdit }) => {
       if (await isOffline()) {
-        throw new Error(t("today.kailanganNgInternetParaI"));
+        throw new Error(OFFLINE);
       }
       await editMyTicket(task.id, edit);
       if (new Date(edit.scheduledStart).getTime() !== new Date(task.scheduledStart).getTime()) {
@@ -327,8 +356,8 @@ export default function TodayScreen() {
     },
   });
   const editError = editMutation.isError
-    ? editMutation.error.message.startsWith("Kailangan")
-      ? editMutation.error.message
+    ? editMutation.error.message === OFFLINE
+      ? t("today.kailanganNgInternetParaI")
       : t("today.hindiNaSaveSubukanUlit")
     : null;
 
@@ -373,8 +402,24 @@ export default function TodayScreen() {
   const deckIndex = focusIndex(deck, chosenId);
   const focusTask = deckIndex >= 0 ? deck[deckIndex] : null;
 
+  // The open sheet's task: from the focus deck, else a row of today's list.
+  const sheetTask =
+    (sheetId
+      ? ((focusTaskQuery.data ?? []).find((x) => x.id === sheetId) ??
+        (todayTasksQuery.data ?? []).find((x) => x.id === sheetId))
+      : null) ?? null;
+
   return (
     <KeyboardScreen>
+      <MemberHeader greeting>
+        {profileQuery.isError ? null : (
+          <ShiftCard
+            profile={profileQuery.data ?? null}
+            availability={availability}
+            onSetAvailable={setAvailable}
+          />
+        )}
+      </MemberHeader>
       <ScrollView
         ref={scrollRef}
         style={styles.screen}
@@ -392,15 +437,8 @@ export default function TodayScreen() {
           />
         ) : (
           <>
-            <DignityHeader
-              profile={profileQuery.data}
-              availability={availability}
-              onAvailable={(hours) => {
-                if (availability.quiet || !helperId) return;
-                setAvailableMutation.mutate(hours);
-              }}
-              onOff={() => helperId && setOffMutation.mutate()}
-            />
+            <LayoutSwitch value={layout} onChange={setLayout} />
+            <HouseSwitcher places={places} allowAll />
 
             <QuickUtosFeed
               // With more than one house, say which one is asking.
@@ -411,9 +449,6 @@ export default function TodayScreen() {
               onAck={(id, ack) => ackMutation.mutate({ id, ack })}
               ackingId={ackingId}
             />
-
-            <HouseSwitcher places={places} allowAll />
-            <LayoutSwitch value={layout} onChange={setLayout} />
 
             {layout !== "focus" ? null : focusTaskQuery.isLoading ? (
               <Skeleton header={false} />
@@ -434,7 +469,7 @@ export default function TodayScreen() {
                 {focusTask ? (
                   <>
                     {closeReason ? (
-                      <Text style={styles.afterHoursNote}>
+                      <Text style={[type.small, styles.afterHoursNote]}>
                         {focusTask.status === "in_progress"
                           ? t("today.tapusinMoLangItongSinimulan")
                           : t("today.ipinadalaItoKahitOffShift")}
@@ -453,11 +488,10 @@ export default function TodayScreen() {
                       onIndexChange={(next) => setChosenId(deck[next].id)}
                     >
                       <ActiveFocusCard
-                        // Fresh per task: a photo or half-typed reason never carries
-                        // over to the next one.
                         key={focusTask.id}
                         task={focusTask}
                         myUserId={profileQuery.data.userId}
+                        onOpen={() => openSheet(focusTask.id)}
                         onStart={() => startMutation.mutate(focusTask.id)}
                         onComplete={(photoUri) =>
                           completeMutation.mutate({
@@ -466,25 +500,18 @@ export default function TodayScreen() {
                             taskHouseholdId: focusTask.householdId,
                           })
                         }
-                        onCantNow={(reason) =>
-                          holdMutation.mutate({ ticketId: focusTask.id, reason })
-                        }
                         isStarting={startMutation.isPending}
                         isCompleting={completeMutation.isPending}
-                        onEdit={(edit) => editMutation.mutateAsync({ task: focusTask, edit })}
-                        isHolding={holdMutation.isPending}
-                        isEditing={editMutation.isPending}
-                        editError={editError}
                       />
                     </FocusDeck>
-                    {completeError ? <Text style={styles.errorText}>{completeError}</Text> : null}
+                    {completeError ? (
+                      <Text style={[type.small, styles.errorText]} accessibilityLiveRegion="polite">
+                        {completeError}
+                      </Text>
+                    ) : null}
                   </>
                 ) : !closeReason && !allDone ? (
-                  <View style={styles.emptyCard}>
-                    <Text style={styles.emptyText}>
-                      {t("today.walangTaskNgayonMagandangBreak")}
-                    </Text>
-                  </View>
+                  <NoTasksCard />
                 ) : null}
               </>
             )}
@@ -492,17 +519,16 @@ export default function TodayScreen() {
             {/* After the task to do now: a manager moved one of hers. */}
             <MovedTasksBanner helperId={profileQuery.data.id} />
 
-            {/* Isa-isa already steps through the day one task at a time; the
-                whole list is its own layout (audit 2026-10-29). */}
+            {/* "Focus" steps through the day one task at a time; the whole list
+                is its own layout (audit 2026-10-29). */}
             {layout === "focus" ? null : (
               <TodayTaskList
                 helperId={profileQuery.data.id}
                 householdId={profileQuery.data.householdId}
-                myUserId={profileQuery.data.userId}
                 onChanged={refreshToday}
+                onOpen={openSheet}
                 places={places}
                 variant={layout === "timeline" ? "timeline" : "list"}
-                emptyText={t("today.walangTaskNgayonMagandangBreak")}
               />
             )}
 
@@ -515,12 +541,54 @@ export default function TodayScreen() {
               station={profileQuery.data.station}
               onDraftFocus={showNoteButton}
             />
+
+            {/* A fresh sheet per task: ticked steps and a half-typed reason never carry over. */}
+            <TodayTaskSheet
+              key={sheetId ?? "none"}
+              task={sheetTask}
+              visible={sheetVisible && sheetTask !== null}
+              onClose={() => setSheetVisible(false)}
+              myUserId={profileQuery.data.userId}
+              onStart={() => sheetTask && startMutation.mutate(sheetTask.id)}
+              onComplete={(photoUri) =>
+                sheetTask &&
+                completeMutation.mutate({
+                  ticketId: sheetTask.id,
+                  photoUri,
+                  taskHouseholdId: sheetTask.householdId,
+                })
+              }
+              onCantNow={(reason) =>
+                sheetTask && holdMutation.mutate({ ticketId: sheetTask.id, reason })
+              }
+              onEdit={(edit) =>
+                sheetTask
+                  ? editMutation.mutateAsync({
+                      task: sheetTask as FocusTask,
+                      edit,
+                    })
+                  : Promise.reject(new Error("no task"))
+              }
+              isStarting={startMutation.isPending}
+              isCompleting={completeMutation.isPending}
+              isHolding={holdMutation.isPending}
+              isEditing={editMutation.isPending}
+              editError={editError}
+              updates={
+                sheetVisible && sheetTask ? (
+                  <TaskUpdates ticketId={sheetTask.id} myUserId={profileQuery.data.userId} />
+                ) : undefined
+              }
+            />
           </>
         )}
       </ScrollView>
     </KeyboardScreen>
   );
 }
+
+/** The edit's "no internet" refusal, so the message is chosen in her language when shown. */
+const OFFLINE = "offline";
 
 /** "3:00 PM" today, "Oct 6, 3:00 PM" on another day: for the move note. */
 function whenLabel(iso: string): string {
@@ -532,40 +600,20 @@ function whenLabel(iso: string): string {
 }
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-    backgroundColor: colors.sand,
-  },
   screen: {
     flex: 1,
   },
   content: {
-    padding: 16,
-    gap: 16,
+    padding: space.screenSide,
+    gap: space.cardGap,
   },
   errorText: {
-    fontSize: 14,
-    color: colors.ink,
+    color: colors.apricotDeep,
     textAlign: "center",
-    paddingVertical: 24,
+    paddingVertical: 8,
   },
   afterHoursNote: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.terracottaInk,
+    color: colors.apricotDeep,
     paddingHorizontal: 4,
-  },
-  emptyCard: {
-    borderRadius: 24,
-    padding: 20,
-    backgroundColor: colors.cardCream,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: "center",
-  },
-  emptyText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.ink,
   },
 });

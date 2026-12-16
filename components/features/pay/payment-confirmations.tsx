@@ -14,6 +14,8 @@ import {
 import { PrimaryButton } from "@/components/ui/primary-button";
 import { TextField } from "@/components/ui/text-field";
 import { Text } from "@/components/ui/text";
+import { useBackToClose } from "@/hooks/use-back-to-close";
+import { editFormIsShown } from "@/lib/form-open";
 import { useT } from "@/lib/i18n/locale-context";
 import { textParts } from "@/lib/i18n/translate";
 import { intlLocale } from "@/lib/i18n/instance";
@@ -53,6 +55,8 @@ export function PaymentConfirmations() {
   });
 
   const awaiting = awaitingQuery.data ?? [];
+  // The form is rendered only for a payment still awaiting her; not while her answer is saving.
+  useBackToClose(editFormIsShown(disputing, awaiting), () => setDisputing(null), answer.isPending);
   if (awaiting.length === 0) return null;
 
   const label = (p: Payslip) =>

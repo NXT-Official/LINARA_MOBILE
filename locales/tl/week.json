@@ -10,7 +10,7 @@
     "hindiMaLoadAngLinggo": "Hindi ma-load ang linggo mo.",
     "restDay": ", rest day",
     "ngayon": "Ngayon",
-    "restDayMoPahinga": "Rest day mo. Pahinga.",
+    "restDayMoPahinga": "Rest day mo.",
     "nakaLeave": "Naka-leave",
     "hinilingNaLeave": "Hiniling na leave",
     "naghihintayPa": " · naghihintay pa",
@@ -26,10 +26,16 @@
     "restDay2": "rest day",
     "mayDayOff": "may day off",
     "walangNakaSchedule2": "walang naka-schedule",
-    "angShiftMoAngRest": "Ang shift mo, ang rest day at mga day off mo, at ang mga naka-schedule para sa iyo.",
+    "angShiftMoAngRest": "Ang mga shift, rest day, day off at naka-schedule mong gawain.",
     "forAppointment": "Para sa {title}",
     "break": " · break {v1}–{v2}",
     "mulaKay": "Mula kay {createdByName}",
-    "paAngGagawin": ", {open} pa ang gagawin"
+    "paAngGagawin": ", {open} pa ang gagawin",
+    "shiftLabel": "Shift · {hours}",
+    "fromYou": "Mula sa iyo",
+    "taskOne": "1 task",
+    "taskMany": "{n} task",
+    "eventPrep": "Paghahanda sa event",
+    "viewLabel": "Tingnan"
   }
 }

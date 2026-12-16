@@ -5,7 +5,8 @@ name: SA-052 Add, edit, remove palengke items
 tags: [uat, helper, changes-data]
 ---
 - runFlow: ../common/sign-in-staff.yaml
-- tapOn: "Pantry"
+- tapOn:
+    id: "tab-pantry"
 - tapOn: "Magdagdag sa palengke list"
 - tapOn: 'Bibilhin \(hal\. Kamatis\)'
 - inputText: "UAT kalamansi"

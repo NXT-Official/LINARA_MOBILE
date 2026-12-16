@@ -9,6 +9,13 @@
       "distribution": "internal",
       "environment": "development"
     },
+    "debug": {
+      "distribution": "internal",
+      "android": {
+        "gradleCommand": ":app:assembleDebug"
+      },
+      "environment": "development"
+    },
     "preview": {
       "distribution": "internal",
       "android": {

@@ -1,9 +1,8 @@
-import { useEffect, type ReactNode } from "react";
-import { BackHandler, Pressable, StyleSheet, View } from "react-native";
+import type { ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
 
-import { colors, fonts } from "@/lib/theme";
 import { PrimaryButton } from "@/components/ui/primary-button";
-import { Text } from "@/components/ui/text";
+import { useBackToClose } from "@/hooks/use-back-to-close";
 import { useT } from "@/lib/i18n/locale-context";
 
 /**
@@ -18,6 +17,7 @@ export function RequestDisclosure({
   onOpenChange,
   openLabel,
   disabled,
+  busy = false,
   children,
 }: {
   open: boolean;
@@ -26,19 +26,14 @@ export function RequestDisclosure({
   openLabel: string;
   /** Nothing to ask for yet, e.g. no rest owed left. */
   disabled?: boolean;
+  /** Her request is being sent: Back must not fold the form, its result would land unseen. */
+  busy?: boolean;
   children: ReactNode;
 }) {
   const t = useT();
   // Back folds an open form, like its own "Huwag na lang", instead of
   // leaving the app with her typing still on screen.
-  useEffect(() => {
-    if (!open) return;
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      onOpenChange(false);
-      return true;
-    });
-    return () => sub.remove();
-  }, [open, onOpenChange]);
+  useBackToClose(open, () => onOpenChange(false), busy);
 
   if (!open) {
     return (
@@ -54,14 +49,11 @@ export function RequestDisclosure({
   return (
     <View style={styles.fields}>
       {children}
-      <Pressable
+      <PrimaryButton
+        label={t("pay.huwagNaLang")}
+        variant="quiet"
         onPress={() => onOpenChange(false)}
-        hitSlop={8}
-        accessibilityRole="button"
-        style={styles.close}
-      >
-        <Text style={styles.closeText}>{t("pay.huwagNaLang")}</Text>
-      </Pressable>
+      />
     </View>
   );
 }
@@ -69,14 +61,5 @@ export function RequestDisclosure({
 const styles = StyleSheet.create({
   fields: {
     gap: 10,
-  },
-  close: {
-    alignSelf: "center",
-    paddingVertical: 6,
-  },
-  closeText: {
-    fontSize: 14,
-    fontFamily: fonts.bodyBold,
-    color: colors.mutedInk,
   },
 });

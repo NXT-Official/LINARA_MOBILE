@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { colors, fonts } from "@/lib/theme";
 import { formatDateFil } from "@/lib/format";
 import { DELETION_WINDOW_DAYS, PRIVACY_URL, TERMS_URL } from "@/lib/legal";
+import { SUPPORT_CHAT_URL } from "@/lib/env";
 import {
   cancelAccountDeletion,
   getMyDeletionRequest,
@@ -13,9 +14,11 @@ import {
 import { PrimaryButton } from "@/components/ui/primary-button";
 import { TextField } from "@/components/ui/text-field";
 import { Text } from "@/components/ui/text";
+import { useBackToClose } from "@/hooks/use-back-to-close";
 import { useT } from "@/lib/i18n/locale-context";
 
 const longDate = (iso: string) => formatDateFil(new Date(iso));
+const supportChatUrl = SUPPORT_CHAT_URL;
 
 /**
  * The end of My Record: the privacy policy and terms, and the in-app way to
@@ -56,6 +59,8 @@ export function PrivacyAccountCard({
     },
   });
   const keep = useMutation({ mutationFn: cancelAccountDeletion, onSuccess: refresh });
+  // Not while the request is going out: its refusal would land on a form she closed.
+  useBackToClose(asking, () => setAsking(false), ask.isPending);
 
   const pending = requestQuery.data ?? null;
 
@@ -77,6 +82,15 @@ export function PrivacyAccountCard({
         >
           <Text style={styles.linkText}>{t("record.mgaTuntunin")}</Text>
         </Pressable>
+        {supportChatUrl ? (
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => void Linking.openURL(supportChatUrl)}
+            style={styles.link}
+          >
+            <Text style={styles.linkText}>{t("record.chatSupport")}</Text>
+          </Pressable>
+        ) : null}
       </View>
 
       {pending ? (
@@ -138,7 +152,7 @@ export function PrivacyAccountCard({
           />
           <PrimaryButton
             label={t("record.huwagNa")}
-            variant="secondary"
+            variant="quiet"
             onPress={() => setAsking(false)}
           />
         </>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, PanResponder, Pressable, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
-import { colors } from "@/lib/theme";
+import { colors, type } from "@/lib/theme";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/i18n/locale-context";
 
@@ -85,9 +85,9 @@ export function FocusDeck({
             hitSlop={8}
             style={[styles.arrow, index === 0 && styles.arrowOff]}
           >
-            <Ionicons name="chevron-back" size={22} color={colors.pineTeal} />
+            <Ionicons name="chevron-back" size={22} color={colors.headerGreen} />
           </Pressable>
-          <Text style={styles.position} accessibilityLiveRegion="polite">
+          <Text style={[type.small, styles.position]} accessibilityLiveRegion="polite">
             {t("today.deckPosition", { n: index + 1, count })}
           </Text>
           <Pressable
@@ -98,7 +98,7 @@ export function FocusDeck({
             hitSlop={8}
             style={[styles.arrow, index === count - 1 && styles.arrowOff]}
           >
-            <Ionicons name="chevron-forward" size={22} color={colors.pineTeal} />
+            <Ionicons name="chevron-forward" size={22} color={colors.headerGreen} />
           </Pressable>
         </View>
       ) : null}
@@ -131,8 +131,6 @@ const styles = StyleSheet.create({
   position: {
     flex: 1,
     textAlign: "center",
-    fontSize: 13,
-    fontWeight: "600",
     color: colors.mutedInk,
   },
 });

@@ -10,16 +10,21 @@ env:
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "Maligayang pagbabalik"
+    visible:
+      id: "signin-heading"
     timeout: 30000
-- tapOn: "Wala pang account? Gumawa ng account"
-- tapOn: "Kasambahay ako"
-- tapOn: "Invite code"
+- tapOn:
+    id: "signin-create"
+- tapOn:
+    id: "create-choice-member"
+- tapOn:
+    id: "invite-code-input"
 # Pasted rather than typed: fast typing races the field's upper-casing.
 - setClipboard: ${INVITE_CODE}
 - pasteText
 - hideKeyboard
-- tapOn: "Tuloy"
+- tapOn:
+    id: "invite-code-submit"
 - extendedWaitUntil:
     visible: "Hakbang 2 sa 3"
     timeout: 20000

@@ -6,7 +6,8 @@ name: SA-050 Mark something run out
 tags: [uat, helper, changes-data]
 ---
 - runFlow: ../common/sign-in-staff.yaml
-- tapOn: "Pantry"
+- tapOn:
+    id: "tab-pantry"
 - scrollUntilVisible:
     element: "Ubos na ang Test 2"
 - tapOn: "Dagdagan ang Test 2"

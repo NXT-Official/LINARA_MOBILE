@@ -1,3 +1,4 @@
+import { cleanNoticeText, noticeHasReason } from "@/lib/notice-reason";
 import { supabase } from "@/services/supabase";
 
 export interface TermsOnFile {
@@ -107,9 +108,15 @@ export async function flagMyTerms(
   field: TermsFlagField,
   note: string,
 ): Promise<void> {
+  // The database stores whatever it is sent (no check on `note`), so an empty
+  // notice is refused here too, not only by the form (QA 2026-12-02 F-02).
+  const cleaned = cleanNoticeText(note);
+  if (!field || !noticeHasReason(field, cleaned)) {
+    throw new Error("A notice needs a reason");
+  }
   const { error } = await supabase
     .from("invite_flags")
-    .insert({ invite_id: helperId, field, note: note || null });
+    .insert({ invite_id: helperId, field, note: cleaned || null });
 
   if (error) {
     throw new Error(error.message);

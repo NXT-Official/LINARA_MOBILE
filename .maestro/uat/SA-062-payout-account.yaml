@@ -7,7 +7,8 @@ name: SA-062 Where to send pay
 tags: [uat, helper, changes-data]
 ---
 - runFlow: ../common/sign-in-staff.yaml
-- tapOn: "Sahod ko"
+- tapOn:
+    id: "tab-pay"
 - tapOn: "Ilagay ang GCash o Maya ko"
 - tapOn: "GCash"
 - tapOn: "0917 123 4567"

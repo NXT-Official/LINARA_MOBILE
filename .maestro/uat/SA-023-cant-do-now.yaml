@@ -6,14 +6,16 @@ name: SA-023 Can't do it now
 tags: [uat, helper, changes-data, needs-setup]
 ---
 - runFlow: ../common/sign-in-staff.yaml
+# The hold now lives in the task sheet: open the focus card, then "May problema?".
 - scrollUntilVisible:
-    element: "Hindi ko magagawa ngayon"
-- tapOn: "Hindi ko magagawa ngayon"
-- scrollUntilVisible:
-    element: "Kulang ang gamit"
+    element:
+      id: "focus-open"
+- tapOn:
+    id: "focus-open"
+- tapOn:
+    id: "task-wrong"
 - tapOn: "Kulang ang gamit"
-- scrollUntilVisible:
-    element: "Ipaalam sa manager"
-- tapOn: "Ipaalam sa manager"
+- tapOn:
+    id: "task-hold-send"
 - waitForAnimationToEnd
 - takeScreenshot: SA-023-after

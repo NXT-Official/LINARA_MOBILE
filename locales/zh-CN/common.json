@@ -9,16 +9,13 @@
     "pay": "我的工资",
     "record": "我的记录"
   },
-  "header": {
-    "pantry": "储藏室和采购"
-  },
+  "header": {},
   "common": {
     "back": "返回",
     "sendToManager": "发送给雇主",
     "email": "电子邮箱",
     "emailPlaceholder": "例如 rosa@gmail.com",
     "password": "密码",
-    "haveAccount": "已有账户？登录",
     "backToSignIn": "返回登录",
     "tryAgain": "重试",
     "walaPangNapipili": "还没有选择",
@@ -36,7 +33,28 @@
     "failed": "无法退出登录。"
   },
   "plan": {
-    "tabClosed": "你所在的家庭目前没有开放此功能。"
+    "tabNotOnPlan": "不在你所在家庭的套餐里"
+  },
+  "shell": {
+    "livingIn": "住家",
+    "livingOut": "不住家",
+    "noHousehold": "还没有家庭",
+    "accountTitle": "账号",
+    "accountOpen": "账号：{name}",
+    "tipLabel": "关于{title}",
+    "switchTitle": "你的家庭",
+    "switchLabel": "{name}。切换家庭",
+    "languageRow": "语言",
+    "privacyRow": "隐私政策和条款",
+    "pantryLockedHeading": "储藏室和采购",
+    "pantryLockedLine": "你所在家庭的套餐还没有包含这项。",
+    "pantryLockedBoxTitle": "雇主可以开通",
+    "pantryLockedBoxBody": "只有雇主可以更改套餐。想用储藏室的话，请告诉他们。",
+    "tipPantry": "家里的库存和采购清单。",
+    "tipPay": "你的工资去向、可调休时间和请假。",
+    "accentWeek": "一周",
+    "accentPay": "工资",
+    "accentRecord": "记录"
   },
   "manager": {
     "canTReachYourDashboard": "无法打开你的管理页面",
@@ -68,7 +86,6 @@
     "done": "已完成",
     "doing": "进行中",
     "onHold": "暂停",
-    "toDo": "待办",
     "cancelled": "已取消"
   },
   "requestError": {
@@ -87,7 +104,9 @@
     "noShiftHours": "你的上班时间还没设定，所以没法计算欠你的休息时间。请告诉你的管理人。",
     "alreadyStarted": "这次请假已经开始，不能取消了。",
     "onPayslip": "这次请假已经在工资单上，不能取消了。",
-    "alreadyDecided": "这个申请已经有结果了。"
+    "alreadyDecided": "这个申请已经有结果了。",
+    "payHrHold": "现在无法保存。薪资和人事功能暂时停用，我们正在确保它们符合法律规定。请稍后再试。",
+    "saveFailed": "无法保存。请重试。"
   },
   "serviceError": {
     "offline": "没有网络。请先连接，然后再试。",

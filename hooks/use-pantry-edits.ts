@@ -9,6 +9,7 @@ import {
   type GroceryItemRow,
 } from "@/services/api/grocery";
 import { restockQty } from "@/lib/pantry";
+import { steppedQty } from "@/lib/pantry-row";
 import { addPantryItem, updatePantryItem, type PantryItemRow } from "@/services/api/pantry";
 import { useT } from "@/lib/i18n/locale-context";
 
@@ -174,7 +175,7 @@ export function usePantryEdits(householdId: string | null) {
       queryClient
         .getQueryData<PantryItemRow[]>(["pantry-items", householdId])
         ?.find((r) => r.id === item.id)?.qty ?? item.qty;
-    step.mutate({ item, qty: Math.max(0, current + delta) });
+    step.mutate({ item, qty: steppedQty(current, delta) });
   };
 
   return {

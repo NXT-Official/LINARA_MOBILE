@@ -11,5 +11,6 @@ tags: [uat, manager]
     text: "Log out"
     index: 1
 - extendedWaitUntil:
-    visible: "Maligayang pagbabalik"
+    visible:
+      id: "signin-heading"
     timeout: 20000

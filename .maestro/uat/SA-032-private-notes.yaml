@@ -6,14 +6,25 @@ tags: [uat, helper, changes-data]
 ---
 - runFlow: ../common/sign-in-staff.yaml
 - scrollUntilVisible:
-    element: "Sariling tala"
-- assertVisible: "Sa'yo lang 'to. Hindi ito makikita ng manager."
-- tapOn: "Isulat ang gustong tandaan..."
+    element:
+      id: "notes-title"
+# The card starts collapsed.
+- tapOn:
+    id: "notes-toggle"
+# The privacy line now sits behind the card's "?" tip.
+- tapOn:
+    id: "notes-help"
+- assertVisible: "Ikaw lang ang makakakita nito."
+- pressKey: back
+- tapOn:
+    id: "notes-input"
 - inputText: "UAT tala 1"
 - hideKeyboard
 - scrollUntilVisible:
-    element: "Magdagdag ng tala"
-- tapOn: "Magdagdag ng tala"
+    element:
+      id: "notes-save"
+- tapOn:
+    id: "notes-save"
 - scrollUntilVisible:
     element: "UAT tala 1"
 - tapOn: "Ayusin ang tala"

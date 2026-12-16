@@ -6,17 +6,26 @@ tags: [uat, signed-out]
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "Maligayang pagbabalik"
+    visible:
+      id: "signin-heading"
     timeout: 30000
-- tapOn: "Wala pang account? Gumawa ng account"
-- tapOn: "Kasambahay ako"
-- tapOn: "Invite code"
+- tapOn:
+    id: "signin-create"
+- tapOn:
+    id: "create-choice-member"
+- tapOn:
+    id: "invite-code-input"
 # Pasted rather than typed: fast typing races the field's upper-casing.
 - setClipboard: "ZZZZZ9"
 - pasteText
 - hideKeyboard
-- tapOn: "Tuloy"
+- tapOn:
+    id: "invite-code-submit"
 - extendedWaitUntil:
-    visible: "Hindi namin nahanap ang code na iyan, o na-claim na ito.*"
+    visible: "Hindi namin nahanap ang code na iyan.*"
     timeout: 20000
+# The error stays on the code step (QA 2026-12-02 F-03): no terms page was opened.
+- assertVisible:
+    id: "welcome-heading"
+- assertNotVisible: "Hakbang 2 sa 3"
 - assertNotVisible: "Tama ito.*"

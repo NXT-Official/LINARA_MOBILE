@@ -3,6 +3,11 @@ import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from "react-native
 import { router, useLocalSearchParams } from "expo-router";
 
 import { useT } from "@/lib/i18n/locale-context";
+import {
+  ACCOUNT_REQUEST_TIMEOUT_MS,
+  RequestTimeoutError,
+  withTimeout,
+} from "@/lib/request-timeout";
 import { colors, fonts } from "@/lib/theme";
 import { textParts } from "@/lib/i18n/translate";
 import { claimProfile } from "@/services/api/handshake";
@@ -55,10 +60,18 @@ export default function ClaimAccountScreen() {
     setLoading(true);
     setError(null);
     try {
-      await claimProfile(code, email.trim(), password);
+      await withTimeout(
+        () => claimProfile(code, email.trim(), password),
+        ACCOUNT_REQUEST_TIMEOUT_MS,
+      );
       router.replace("/(app)/today");
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("claim.failed"));
+      // No answer within the limit: the phone's own English must not reach her.
+      setError(
+        err instanceof Error && !(err instanceof RequestTimeoutError)
+          ? err.message
+          : t(err instanceof RequestTimeoutError ? "serviceError.unreachable" : "claim.failed"),
+      );
     } finally {
       setLoading(false);
     }

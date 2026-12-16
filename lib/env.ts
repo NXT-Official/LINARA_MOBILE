@@ -1,3 +1,4 @@
+import { readSupportChatUrl } from "./support-chat";
 /**
  * Centralized, validated access to build-time environment variables.
  *
@@ -45,3 +46,8 @@ export const WEB_APP_URL: string | null = rawWebAppUrl?.trim().replace(/\/+$/, "
 // the deployed dashboard so a build without EXPO_PUBLIC_WEB_APP_URL still
 // opens it.
 export const MANAGER_DASHBOARD_URL = WEB_APP_URL ?? "https://linara-delta.vercel.app";
+
+// Optional: the Tawk.to support chat's direct chat link. Unset (or not an
+// https tawk.to link), the "Chat with support" button is hidden.
+// eslint-disable-next-line no-restricted-syntax -- sole, validated process.env access point
+export const SUPPORT_CHAT_URL = readSupportChatUrl(process.env.EXPO_PUBLIC_SUPPORT_CHAT_URL);

@@ -1,18 +1,19 @@
-import { Pressable, StyleSheet, View } from "react-native";
-
-import { colors } from "@/lib/theme";
 import type { TodayLayout } from "@/hooks/use-today-layout";
-import { Text } from "@/components/ui/text";
+import { SegmentedSwitch, type SegmentedOption } from "@/components/ui/segmented-switch";
 import { useT } from "@/lib/i18n/locale-context";
-import type { MessageKey } from "@/lib/i18n/instance";
 
-const OPTIONS: { key: TodayLayout; label: MessageKey }[] = [
-  { key: "focus", label: "layout.focus" },
-  { key: "list", label: "layout.list" },
-  { key: "timeline", label: "layout.timeline" },
-];
+/**
+ * `testID` is for the QA flows. SegmentedSwitch draws it on each option once
+ * its option type carries one (components/ui/segmented-switch.tsx: pass
+ * `testID={o.testID}` to Segment); until then only the group has an id.
+ */
+type Option = SegmentedOption<TodayLayout> & { testID: string };
 
-/** Her choice of how Today shows the day. */
+/**
+ * Her choice of how Today shows the day (member reference page 9, "View
+ * switch"): Focus, List, Hours. The keys stay focus / list / timeline, so the
+ * choice she saved before still applies.
+ */
 export function LayoutSwitch({
   value,
   onChange,
@@ -21,58 +22,18 @@ export function LayoutSwitch({
   onChange: (next: TodayLayout) => void;
 }) {
   const t = useT();
+  const options: Option[] = [
+    { key: "focus", label: t("layout.focus"), testID: "view-focus" },
+    { key: "list", label: t("layout.list"), testID: "view-list" },
+    { key: "timeline", label: t("layout.timeline"), testID: "view-hours" },
+  ];
   return (
-    <View
-      style={styles.wrap}
-      accessibilityRole="tablist"
+    <SegmentedSwitch
+      testID="view-switch"
+      options={options}
+      value={value}
+      onChange={onChange}
       accessibilityLabel={t("today.ayosNgNgayon")}
-    >
-      {OPTIONS.map((o) => {
-        const on = o.key === value;
-        return (
-          <Pressable
-            hitSlop={{ top: 4, bottom: 4 }}
-            key={o.key}
-            onPress={() => onChange(o.key)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-            style={[styles.option, on && styles.optionOn]}
-          >
-            <Text style={[styles.text, on && styles.textOn]}>{t(o.label)}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  wrap: {
-    flexDirection: "row",
-    alignSelf: "flex-start",
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.cardCream,
-    padding: 3,
-    gap: 2,
-  },
-  option: {
-    borderRadius: 9,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    minHeight: 44,
-    justifyContent: "center",
-  },
-  optionOn: {
-    backgroundColor: colors.pineTeal,
-  },
-  text: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.mutedInk,
-  },
-  textOn: {
-    color: colors.cardCream,
-  },
-});

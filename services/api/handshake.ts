@@ -1,4 +1,7 @@
 import { MANAGER_DASHBOARD_URL } from "@/lib/env";
+import { inviteLookupOutcome } from "@/lib/invite-code";
+import { cleanNoticeText, noticeHasReason } from "@/lib/notice-reason";
+import { withTimeout } from "@/lib/request-timeout";
 import { joinHousehold } from "@/services/api/employment";
 import { supabase } from "@/services/supabase";
 import { tr } from "@/lib/i18n/instance";
@@ -51,18 +54,46 @@ export interface ClaimedSession {
 }
 
 /**
+ * Why a code did not resolve (lib/invite-code.ts `inviteLookupOutcome`):
+ * "unknown" covers an unknown, a claimed and an expired code alike (the
+ * database answers all three the same way); "network" is no answer at all.
+ */
+export class InviteLookupError extends Error {
+  constructor(readonly outcome: "unknown" | "network") {
+    super(
+      outcome === "network" ? "Could not check the invite code" : "Invalid code or already claimed",
+    );
+    this.name = "InviteLookupError";
+  }
+}
+
+/**
  * Fetches read-only employment terms for a pending invite code, for the
  * review-terms screen shown before a helper decides to claim or flag.
+ * Throws InviteLookupError when the code does not resolve.
  */
 export async function verifyInviteCode(code: string): Promise<InviteTerms> {
-  const { data, error } = await supabase
-    .rpc("lookup_pending_invite", { p_invite_code: code })
-    .maybeSingle();
-  const invite = data as PendingInviteRow | null;
-
-  if (error || !invite) {
-    throw new Error("Invalid code or already claimed");
+  let data: unknown;
+  let errorMessage: string | undefined;
+  try {
+    // Android's HTTP client never times out, so an unanswered lookup would
+    // hold the code step's lock forever: 15 s, then it counts as "network".
+    const result = await withTimeout((signal) =>
+      supabase
+        .rpc("lookup_pending_invite", { p_invite_code: code })
+        .abortSignal(signal)
+        .maybeSingle(),
+    );
+    data = result.data;
+    errorMessage = result.error?.message || (result.error ? "unknown error" : undefined);
+  } catch (err) {
+    // The client threw instead of answering: the request never completed.
+    data = null;
+    errorMessage = err instanceof Error ? err.message || "network error" : "network error";
   }
+  const outcome = inviteLookupOutcome(data, errorMessage);
+  if (outcome !== "found") throw new InviteLookupError(outcome);
+  const invite = data as PendingInviteRow;
 
   return {
     inviteCode: code,
@@ -86,11 +117,22 @@ export async function flagDiscrepancy(
   field: string,
   note: string,
 ): Promise<string> {
-  const { data, error } = await supabase.rpc("flag_invite", {
-    p_invite_code: inviteCode,
-    p_field: field,
-    p_note: note,
-  });
+  // The database stores whatever it is sent (no check on `note`), so a notice
+  // with no reason is refused here too, not only by the form (same rule as
+  // Record's flagMyTerms).
+  const cleaned = cleanNoticeText(note);
+  if (!field || !noticeHasReason(field, cleaned)) {
+    throw new Error("A notice needs a reason");
+  }
+  const { data, error } = await withTimeout((signal) =>
+    supabase
+      .rpc("flag_invite", {
+        p_invite_code: inviteCode,
+        p_field: field,
+        p_note: cleaned,
+      })
+      .abortSignal(signal),
+  );
 
   if (error || !data) {
     throw new Error(error?.message || "Invitation code not found");

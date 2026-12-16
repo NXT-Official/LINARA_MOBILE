@@ -7,7 +7,8 @@ name: SA-053 Lead drafts a run
 tags: [uat, helper, changes-data]
 ---
 - runFlow: ../common/sign-in-staff.yaml
-- tapOn: "Pantry"
+- tapOn:
+    id: "tab-pantry"
 - tapOn: "Gumawa ng run mula sa Kailangan"
 - tapOn: "Palengke"
 - eraseText: 20

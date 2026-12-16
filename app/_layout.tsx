@@ -6,13 +6,12 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts } from "expo-font";
-import { Fraunces_600SemiBold } from "@expo-google-fonts/fraunces";
-import { Literata_400Regular, Literata_600SemiBold } from "@expo-google-fonts/literata";
 import {
-  NunitoSans_400Regular,
-  NunitoSans_600SemiBold,
-  NunitoSans_700Bold,
-} from "@expo-google-fonts/nunito-sans";
+  Poppins_400Regular,
+  Poppins_500Medium,
+  Poppins_600SemiBold,
+  Poppins_700Bold,
+} from "@expo-google-fonts/poppins";
 
 import { queryClient } from "@/lib/query-client";
 import { recordPersister, SAVED_RECORD_MAX_AGE, shouldSaveQuery } from "@/lib/query-persist";
@@ -42,18 +41,16 @@ function AppShell() {
  * then defers to file-based routing for the (auth)/(app) split.
  *
  * Also loads the brand's typography (roadmap Story 11 step 4, matched to
- * the web in 2026-10: Literata headings, Nunito Sans body, Fraunces wordmark;
- * family names here must match lib/theme.ts's `fonts` tokens) before
+ * the web: Poppins in four weights; family names here must match
+ * lib/theme.ts's `fonts` tokens) before
  * revealing the app, so no screen ever flashes the system font first.
  */
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
-    Fraunces_600SemiBold,
-    Literata_400Regular,
-    Literata_600SemiBold,
-    NunitoSans_400Regular,
-    NunitoSans_600SemiBold,
-    NunitoSans_700Bold,
+    Poppins_400Regular,
+    Poppins_500Medium,
+    Poppins_600SemiBold,
+    Poppins_700Bold,
   });
 
   useEffect(() => {

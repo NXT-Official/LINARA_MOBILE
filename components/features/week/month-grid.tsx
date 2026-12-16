@@ -1,182 +1,193 @@
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
-import { colors } from "@/lib/theme";
-import { type WeekDay, type WeekTicket } from "@/lib/week";
+import { colors, fonts, type } from "@/lib/theme";
+import { toIsoDate } from "@/lib/datetime-fields";
+import { mondayFirst, type WeekDay, type WeekTicket } from "@/lib/week";
 import { trList } from "@/lib/i18n/instance";
+import { PressFeedback } from "@/components/ui/press-feedback";
 import { Text } from "@/components/ui/text";
+import { useFocusRing } from "@/components/ui/use-focus-ring";
 import { useT } from "@/lib/i18n/locale-context";
 
 const DOTS = 3;
+const CIRCLE = 26;
+const RING = 3;
 
 /**
- * Her month at a glance, Sunday first like the rest-day numbering. Each day
- * shows a dot per task (up to three), her rest day washed in terracotta, and
- * an outlined day when she has a day off. Tapping a day opens its week.
+ * Her month at a glance, Monday first (reference page 9). Today is a filled
+ * header-green circle with a white Bold number, her rest days an Apricot tint
+ * circle with an apricot-deep number, and days from the months either side are
+ * Faint. A small dot under the number for each task (up to three), a ring
+ * around the day with an approved day off. Tapping a day selects it; the
+ * screen shows that day's plan under the grid.
  */
 export function MonthGrid<T extends WeekTicket>({
   days,
   month,
-  onOpenDay,
+  selectedIso,
+  onSelectDay,
 }: {
   days: WeekDay<T>[];
-  /** 0-11; days from the months either side are dimmed. */
+  /** 0-11; days from the months either side are Faint. */
   month: number;
-  onOpenDay: (date: Date) => void;
+  /** YYYY-MM-DD of the selected day, if any. */
+  selectedIso: string | null;
+  onSelectDay: (date: Date) => void;
 }) {
   const t = useT();
   return (
-    <View style={styles.card}>
-      <View style={styles.row}>
-        {trList("dates.daysShort").map((name) => (
-          <Text key={name} style={styles.weekday} accessibilityElementsHidden>
-            {name}
-          </Text>
-        ))}
-      </View>
-      <View style={styles.grid}>
-        {days.map((day) => {
-          const inMonth = day.date.getMonth() === month;
-          const open = day.tickets.filter(
-            (t) => t.status !== "done" && t.status !== "cancelled",
-          ).length;
-          const approvedOff =
-            day.timeOff.some((o) => o.status === "approved") ||
-            day.leave.some((l) => l.status === "approved");
-          const summary = [
-            day.label,
-            day.isRestDay ? t("week.restDay2") : null,
-            approvedOff ? t("week.mayDayOff") : null,
-            day.tickets.length === 0
-              ? t("week.walangNakaSchedule2")
-              : `${day.tickets.length} task${open < day.tickets.length ? t("week.paAngGagawin", { open }) : ""}`,
-          ]
-            .filter(Boolean)
-            .join(", ");
-          return (
-            <Pressable
-              key={day.date.toISOString()}
-              onPress={() => onOpenDay(day.date)}
-              accessibilityRole="button"
-              accessibilityLabel={summary}
-              style={({ pressed }) => [
-                styles.cell,
-                day.isRestDay && styles.restDay,
-                approvedOff && styles.timeOff,
-                pressed && styles.pressed,
-              ]}
-            >
-              <View style={[styles.dateWrap, day.isToday && styles.today]}>
-                <Text
-                  style={[
-                    styles.date,
-                    !inMonth && styles.outside,
-                    day.isPast && styles.outside,
-                    day.isToday && styles.todayText,
-                  ]}
-                >
-                  {day.date.getDate()}
-                </Text>
-              </View>
-              <View style={styles.dots}>
-                {day.tickets.slice(0, DOTS).map((t) => (
-                  <View
-                    key={t.id}
-                    style={[
-                      styles.dot,
-                      (t.status === "done" || t.status === "cancelled") && styles.dotDone,
-                    ]}
-                  />
-                ))}
-              </View>
-              {day.tickets.length > DOTS ? (
-                <Text style={styles.more}>+{day.tickets.length - DOTS}</Text>
-              ) : null}
-            </Pressable>
-          );
-        })}
-      </View>
+    <View style={styles.grid}>
+      {mondayFirst(trList("dates.daysShort")).map((name) => (
+        <Text key={name} style={styles.weekday} accessibilityElementsHidden>
+          {name}
+        </Text>
+      ))}
+      {days.map((day) => {
+        const open = day.tickets.filter(
+          (task) => task.status !== "done" && task.status !== "cancelled",
+        ).length;
+        const approvedOff =
+          day.timeOff.some((o) => o.status === "approved") ||
+          day.leave.some((l) => l.status === "approved");
+        const count =
+          day.tickets.length === 0
+            ? t("week.walangNakaSchedule2")
+            : `${day.tickets.length === 1 ? t("week.taskOne") : t("week.taskMany", { n: day.tickets.length })}${
+                open < day.tickets.length ? t("week.paAngGagawin", { open }) : ""
+              }`;
+        const summary = [
+          day.label,
+          day.isToday ? t("week.ngayon") : null,
+          day.isRestDay ? t("week.restDay2") : null,
+          approvedOff ? t("week.mayDayOff") : null,
+          count,
+        ]
+          .filter(Boolean)
+          .join(", ");
+        const iso = toIsoDate(day.date);
+        return (
+          <DayCell
+            key={day.date.toISOString()}
+            testID={`week-month-day-${iso}`}
+            day={day}
+            inMonth={day.date.getMonth() === month}
+            approvedOff={approvedOff}
+            selected={selectedIso === iso}
+            summary={summary}
+            onPress={() => onSelectDay(day.date)}
+          />
+        );
+      })}
     </View>
   );
 }
 
+function DayCell<T extends WeekTicket>({
+  day,
+  inMonth,
+  approvedOff,
+  selected,
+  summary,
+  onPress,
+  testID,
+}: {
+  day: WeekDay<T>;
+  inMonth: boolean;
+  approvedOff: boolean;
+  selected: boolean;
+  summary: string;
+  onPress: () => void;
+  testID: string;
+}) {
+  const ring = useFocusRing();
+  const rest = day.isRestDay && !day.isToday;
+  return (
+    <PressFeedback
+      testID={testID}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={summary}
+      accessibilityState={{ selected }}
+      {...ring.handlers}
+      style={[styles.cell, ring.style]}
+    >
+      <View style={[styles.halo, selected && styles.haloSelected]}>
+        <View
+          style={[
+            styles.circle,
+            rest && styles.restCircle,
+            day.isToday && styles.todayCircle,
+            approvedOff && !day.isToday && styles.offCircle,
+          ]}
+        >
+          <Text
+            style={[
+              styles.date,
+              !inMonth && styles.outside,
+              rest && inMonth && styles.restDate,
+              day.isToday && styles.todayDate,
+            ]}
+          >
+            {day.date.getDate()}
+          </Text>
+        </View>
+      </View>
+      <View style={styles.dots}>
+        {day.tickets.slice(0, DOTS).map((task) => (
+          <View
+            key={task.id}
+            style={[
+              styles.dot,
+              (task.status === "done" || task.status === "cancelled") && styles.dotDone,
+            ]}
+          />
+        ))}
+      </View>
+    </PressFeedback>
+  );
+}
+
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: 24,
-    padding: 8,
-    backgroundColor: colors.cardCream,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  row: {
-    flexDirection: "row",
-  },
+  grid: { flexDirection: "row", flexWrap: "wrap" },
   weekday: {
+    ...type.smallest,
     width: `${100 / 7}%`,
     textAlign: "center",
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.mutedInk,
-    paddingVertical: 6,
-  },
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
+    color: colors.faint,
+    paddingBottom: 4,
   },
   cell: {
     width: `${100 / 7}%`,
-    minHeight: 56,
+    minHeight: 48,
     alignItems: "center",
-    paddingVertical: 4,
-    borderRadius: 12,
+    paddingTop: 2,
+    paddingBottom: 3,
+  },
+  halo: {
+    width: CIRCLE + 2 * RING,
+    height: CIRCLE + 2 * RING,
+    borderRadius: (CIRCLE + 2 * RING) / 2,
     borderWidth: 1.5,
     borderColor: "transparent",
-  },
-  restDay: {
-    backgroundColor: colors.terracottaWash,
-  },
-  timeOff: {
-    borderColor: colors.terracottaInk,
-  },
-  pressed: {
-    opacity: 0.6,
-  },
-  dateWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
   },
-  today: {
-    backgroundColor: colors.pineTeal,
+  haloSelected: { borderColor: colors.headerGreen },
+  circle: {
+    width: CIRCLE,
+    height: CIRCLE,
+    borderRadius: CIRCLE / 2,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  date: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.ink,
-  },
-  todayText: {
-    color: colors.cardCream,
-  },
-  outside: {
-    color: colors.mutedInk,
-  },
-  dots: {
-    flexDirection: "row",
-    gap: 3,
-    marginTop: 4,
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.pineTeal,
-  },
-  dotDone: {
-    opacity: 0.35,
-  },
-  more: {
-    fontSize: 13,
-    color: colors.mutedInk,
-  },
+  restCircle: { backgroundColor: colors.apricotTint },
+  offCircle: { borderWidth: 1.5, borderColor: colors.apricotDeep },
+  todayCircle: { backgroundColor: colors.headerGreen },
+  date: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: colors.ink },
+  outside: { color: colors.faint },
+  restDate: { color: colors.apricotDeep },
+  todayDate: { fontFamily: fonts.bodyBold, color: colors.cardCream },
+  dots: { flexDirection: "row", gap: 3, height: 4, marginTop: 1 },
+  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.headerGreen },
+  dotDone: { opacity: 0.35 },
 });

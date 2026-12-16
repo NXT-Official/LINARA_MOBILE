@@ -71,7 +71,7 @@ async function compressImage(
  *
  * Also uploads a thumbnail at evidenceThumbPath(storagePath). That one is
  * best effort: readers fall back to the full photo when it's missing, so a
- * failed thumbnail never fails the upload. Both are deleted after 30 days
+ * failed thumbnail never fails the upload. Both are deleted after 7 days
  * (tickets/) or 60 (receipts/) by ../LINARA's purge-expired-evidence job.
  */
 export async function uploadEvidenceImage(

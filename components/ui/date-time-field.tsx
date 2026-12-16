@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Platform, Pressable, StyleSheet, View, type ViewStyle } from "react-native";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 
-import { colors } from "@/lib/theme";
+import { colors, placeholderColor } from "@/lib/theme";
 import {
   formatHmLabel,
   formatIsoDateLabel,
@@ -11,6 +11,7 @@ import {
   toHm,
   toIsoDate,
 } from "@/lib/datetime-fields";
+import { fieldChrome } from "@/components/ui/text-field";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/i18n/locale-context";
 
@@ -82,13 +83,13 @@ export function DateTimeField({
 
   return (
     <View style={[styles.container, containerStyle]}>
-      <Text style={styles.label}>{label}</Text>
+      <Text style={fieldChrome.label}>{label}</Text>
 
       <Pressable
         onPress={() => setOpen(true)}
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${value ? label_ : t("common.walaPangNapipili")}`}
-        style={styles.field}
+        style={[fieldChrome.box, styles.field]}
       >
         <Text style={[styles.valueText, !value && styles.placeholderText]}>{label_}</Text>
       </Pressable>
@@ -128,26 +129,20 @@ const styles = StyleSheet.create({
   container: {
     gap: 6,
   },
-  label: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.mutedInk,
-  },
+  // The box, border and radius come from TextField (fieldChrome), so a form
+  // that mixes the two reads as one.
   field: {
-    minHeight: 52,
+    flexDirection: "column",
+    alignItems: "stretch",
     justifyContent: "center",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.cardCream,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
   },
   valueText: {
-    fontSize: 16,
+    fontSize: 14,
     color: colors.ink,
   },
   placeholderText: {
-    color: colors.mutedInk,
+    color: placeholderColor,
   },
   done: {
     alignSelf: "flex-end",

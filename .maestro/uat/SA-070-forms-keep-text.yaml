@@ -5,7 +5,8 @@ name: SA-070 Folded forms keep what was typed
 tags: [uat, helper]
 ---
 - runFlow: ../common/sign-in-staff.yaml
-- tapOn: "Sahod ko"
+- tapOn:
+    id: "tab-pay"
 - scrollUntilVisible:
     element: "Humiling ng vale"
 - tapOn: "Humiling ng vale"

@@ -5,10 +5,13 @@ name: SA-081 Say a term is wrong (Record ko)
 tags: [uat, helper, changes-data]
 ---
 - runFlow: ../common/sign-in-staff.yaml
-- tapOn: "Record ko"
+- tapOn:
+    id: "tab-record"
 - scrollUntilVisible:
-    element: 'May mali\? Sabihin sa manager'
-- tapOn: 'May mali\? Sabihin sa manager'
+    element:
+      id: "record-help-strip"
+- tapOn:
+    id: "record-help-strip"
 - assertVisible: 'Alin ang mali\?'
 - tapOn: "Sahod"
 - tapOn: 'Hal\. .*ang napag-usapan'

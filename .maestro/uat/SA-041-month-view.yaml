@@ -5,7 +5,9 @@ name: SA-041 Month view
 tags: [uat, helper]
 ---
 - runFlow: ../common/sign-in-staff.yaml
-- tapOn: "Linggo ko"
-- tapOn: "Buwan"
+- tapOn:
+    id: "tab-week"
+- tapOn:
+    id: "week-view-month"
 - waitForAnimationToEnd
 - takeScreenshot: SA-041-month
