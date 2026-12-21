@@ -139,7 +139,7 @@
   "taskPhotos": {
     "title": "照片",
     "count": "{count} / {max}",
-    "keptLine": "照片将在 1 周后删除。",
+    "keptLine": "照片将在 {days} 天后删除。",
     "deletedIn": "将在 {count} 天后删除。请保存以便留存。",
     "deletedTomorrow": "明天删除。请保存以便留存。",
     "deletedToday": "今天删除。请保存以便留存。",
@@ -151,7 +151,8 @@
     "pick": "选择照片",
     "you": "你",
     "manager": "管理人",
-    "limit": "每个任务最多 5 张照片。删除一张后才能再添加。",
+    "limit": "每个任务最多 {max} 张照片。删除一张后才能再添加。",
+    "plan": "此家庭的套餐不包含照片。",
     "uploadFailed": "照片没有上传。请再试一次。",
     "saveFailed": "没能保存照片。请再试一次。",
     "deleteFailed": "没能删除照片。请再试一次。",

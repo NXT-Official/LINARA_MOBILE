@@ -1,29 +1,60 @@
 /**
- * Task photos, kept one week (contract: documentation/specs/task-photos-contract.md).
+ * Task photos (contract: documentation/specs/task-photos-contract.md). How many
+ * and for how long is the household's plan (ticket_photo_rule).
  * Pure rules only: the countdown, the paths, the limit and how a server
  * refusal reads. No React Native, no Supabase, so vitest can attack it.
  */
 
-/** A photo is deleted this many days after it was uploaded. */
+/** Days a photo is kept when the server gives no delete date. */
 export const TASK_PHOTO_DAYS = 7;
-/** Photos a task can carry that someone added (the completion photo does not count). */
+/** Photos someone may add to a task when the server has no plan rule yet. */
 export const TASK_PHOTO_LIMIT = 5;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** What the household's plan allows. `perTask` 0: no photos on this plan. */
+export interface PhotoRule {
+  perTask: number;
+  keepDays: number;
+}
+export const DEFAULT_PHOTO_RULE: PhotoRule = {
+  perTask: TASK_PHOTO_LIMIT,
+  keepDays: TASK_PHOTO_DAYS,
+};
+
+/** The rule from the server's answer; null when it isn't one. */
+export function photoRule(value: unknown): PhotoRule | null {
+  if (!value || typeof value !== "object") return null;
+  const { perTask, keepDays } = value as Record<string, unknown>;
+  if (!Number.isInteger(perTask) || (perTask as number) < 0) return null;
+  if (!Number.isInteger(keepDays) || (keepDays as number) < 1) return null;
+  return { perTask: perTask as number, keepDays: keepDays as number };
+}
+
+/** Days this photo is kept, from its own delete date; 7 for one without. */
+function keptDays(created: number, expiresAtIso?: string | null): number {
+  const days = Math.round((Date.parse(expiresAtIso ?? "") - created) / DAY_MS);
+  return days >= 1 ? days : TASK_PHOTO_DAYS;
+}
+
 /**
- * Whole days left before the nightly purge: ceil((created + 7 days - now) / 1 day),
- * never below 0 and never above 7. Pure milliseconds, so a daylight-saving
+ * Whole days left before the nightly purge: ceil((created + days kept - now) / 1 day),
+ * never below 0 and never above the days it is kept. Pure milliseconds, so a daylight-saving
  * change cannot shift it. A date that cannot be read, or a junk clock, gives 0:
  * the safe thing to tell her is "save it now". A phone clock behind the server
- * would read as more than 7 days, so it is capped at 7.
+ * would read as more than that, so it is capped.
  */
-export function daysLeft(createdAtIso: string | null | undefined, nowMs: number): number {
+export function daysLeft(
+  createdAtIso: string | null | undefined,
+  nowMs: number,
+  expiresAtIso?: string | null,
+): number {
   if (typeof createdAtIso !== "string" || createdAtIso.trim() === "") return 0;
   const created = Date.parse(createdAtIso);
   if (!Number.isFinite(created) || !Number.isFinite(nowMs)) return 0;
-  const left = Math.ceil((created + TASK_PHOTO_DAYS * DAY_MS - nowMs) / DAY_MS);
-  return Math.min(TASK_PHOTO_DAYS, Math.max(0, left));
+  const kept = keptDays(created, expiresAtIso);
+  const left = Math.ceil((created + kept * DAY_MS - nowMs) / DAY_MS);
+  return Math.min(kept, Math.max(0, left));
 }
 
 export type CountdownKind = "many" | "tomorrow" | "today";
@@ -42,10 +73,12 @@ export function addBlockReason(input: {
   online: boolean;
   addedCount: number;
   busy: boolean;
+  max?: number;
 }): AddBlock | null {
   if (!input.online) return "offline";
-  // A count we cannot trust blocks rather than lets a sixth photo reach the server.
-  if (!Number.isFinite(input.addedCount) || input.addedCount >= TASK_PHOTO_LIMIT) return "limit";
+  // A count we cannot trust blocks rather than lets one too many reach the server.
+  const max = input.max ?? TASK_PHOTO_LIMIT;
+  if (!Number.isFinite(input.addedCount) || !(input.addedCount < max)) return "limit";
   if (input.busy) return "busy";
   return null;
 }
@@ -54,6 +87,7 @@ export function canAddPhoto(input: {
   online: boolean;
   addedCount: number;
   busy: boolean;
+  max?: number;
 }): boolean {
   return addBlockReason(input) === null;
 }
@@ -105,17 +139,18 @@ export function sortPhotos<T extends { createdAt: string }>(photos: readonly T[]
     .map((x) => x.photo);
 }
 
-export type PhotoRefusal = "limit" | "path";
+export type PhotoRefusal = "limit" | "path" | "plan";
 
 /**
  * The server's refusal of an insert, from its text and hint
- * (`ticket_photos_limit`: five already; `ticket_photos_path`: a path that is
+ * (`ticket_photos_plan`: no photos on this plan; `ticket_photos_limit`: full; `ticket_photos_path`: a path that is
  * not this task's). Null for any other error. When both show, the limit wins:
  * it is the one she can act on.
  */
 export function photoRefusal(errorText: string | null | undefined): PhotoRefusal | null {
   if (typeof errorText !== "string") return null;
   if (/ticket_photos_limit/i.test(errorText)) return "limit";
+  if (/ticket_photos_plan/i.test(errorText)) return "plan";
   if (/ticket_photos_path/i.test(errorText)) return "path";
   return null;
 }

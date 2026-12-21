@@ -6,7 +6,7 @@ import * as ImagePicker from "expo-image-picker";
 
 import { colors, radii, type } from "@/lib/theme";
 import {
-  TASK_PHOTO_LIMIT,
+  DEFAULT_PHOTO_RULE,
   addBlockReason,
   countdownKey,
   daysLeft,
@@ -26,8 +26,8 @@ import { useT, type Translate } from "@/lib/i18n/locale-context";
 const TILE = 72;
 
 /** The short countdown under a thumbnail ("3 days left", "Last day"). */
-function shortCountdown(t: Translate, createdAt: string, nowMs: number): string {
-  const left = daysLeft(createdAt, nowMs);
+function shortCountdown(t: Translate, photo: TicketPhoto, nowMs: number): string {
+  const left = daysLeft(photo.createdAt, nowMs, photo.expiresAt);
   const kind = countdownKey(left);
   if (kind === "today") return t("taskPhotos.shortToday");
   if (kind === "tomorrow") return t("taskPhotos.shortTomorrow");
@@ -51,13 +51,13 @@ function Thumb({
 }) {
   const t = useT();
   const ring = useFocusRing();
-  const days = daysLeft(photo.createdAt, now);
+  const days = daysLeft(photo.createdAt, now, photo.expiresAt);
   const soon = days <= 1;
   const label = t("taskPhotos.thumbLabel", {
     index: index + 1,
     total,
     who,
-    countdown: shortCountdown(t, photo.createdAt, now),
+    countdown: shortCountdown(t, photo, now),
   });
   return (
     <PressFeedback
@@ -77,7 +77,7 @@ function Thumb({
         {who}
       </Text>
       <Text numberOfLines={2} style={[type.chipSmall, soon ? styles.soon : styles.left]}>
-        {shortCountdown(t, photo.createdAt, now)}
+        {shortCountdown(t, photo, now)}
       </Text>
     </PressFeedback>
   );
@@ -117,20 +117,22 @@ function AddTile({
 }
 
 /**
- * A task's photos, kept one week (documentation/specs/task-photos-contract.md).
+ * A task's photos (documentation/specs/task-photos-contract.md).
  * Everyone who can see the task sees every photo: hers, the manager's and the
  * finished-work photo. Tap one to open it full screen, where she can save it
- * through the share sheet. The member the task is assigned to can add up to
- * five (camera, or the phone's own photo picker: it needs no storage
+ * through the share sheet. The member the task is assigned to can add as many
+ * as the household's plan allows (camera, or the phone's own photo picker: it needs no storage
  * permission) and delete her own. `canAdd` is false on My week, which only
- * views and saves. One fixed line says the week; each photo counts down.
- * Shows nothing at all when the server has no photos table yet.
+ * views and saves. One fixed line says how long; each photo counts down.
+ * On a plan with no photos there is nothing to add: only photos already there
+ * show, and with none the whole section stays away (the plan is her manager's
+ * business, not hers). The same when the server has no photos table yet.
  */
 export function TaskPhotos({
   ticketId,
   householdId,
   myUserId,
-  canAdd,
+  canAdd: mayAdd,
 }: {
   ticketId: string;
   /** The TASK's household: its photos go in that house's folder. */
@@ -141,6 +143,9 @@ export function TaskPhotos({
   const t = useT();
   const photosApi = useTaskPhotos(ticketId, householdId);
   const { photos, available, loading, loadFailed, adding, removing } = photosApi;
+  const { perTask, keepDays } = photosApi.rule ?? DEFAULT_PHOTO_RULE;
+  // Not until the plan's answer, so an add tile never shows and then goes.
+  const canAdd = mayAdd && photosApi.rule !== null && perTask > 0;
   const net = useNetInfo();
   const online = net.isConnected !== false && net.isInternetReachable !== false;
 
@@ -170,6 +175,7 @@ export function TaskPhotos({
     online,
     addedCount,
     busy: adding || removing,
+    max: perTask,
   });
   const viewing = viewingId ? (photos.find((p) => p.id === viewingId) ?? null) : null;
 
@@ -221,8 +227,10 @@ export function TaskPhotos({
         if (!mounted.current) return;
         setError(
           err instanceof TicketPhotoError && err.refusal === "limit"
-            ? t("taskPhotos.limit")
-            : t("taskPhotos.uploadFailed"),
+            ? t("taskPhotos.limit", { max: perTask })
+            : err instanceof TicketPhotoError && err.refusal === "plan"
+              ? t("taskPhotos.plan")
+              : t("taskPhotos.uploadFailed"),
         );
       }
     } catch {
@@ -260,8 +268,8 @@ export function TaskPhotos({
   const blockLine =
     block === "offline"
       ? t("serviceError.offline")
-      : block === "limit"
-        ? t("taskPhotos.limit")
+      : block === "limit" && canAdd
+        ? t("taskPhotos.limit", { max: perTask })
         : null;
   const shownError = error ?? (vanished ? t("taskPhotos.gone") : null) ?? blockLine;
 
@@ -269,9 +277,11 @@ export function TaskPhotos({
     <View testID="task-photos" style={styles.wrap}>
       <View style={styles.head}>
         <Text style={[type.cardTitle, styles.title]}>{t("taskPhotos.title")}</Text>
-        <Text testID="task-photo-count" style={[type.small, styles.muted]}>
-          {t("taskPhotos.count", { count: addedCount, max: TASK_PHOTO_LIMIT })}
-        </Text>
+        {perTask > 0 && photosApi.rule ? (
+          <Text testID="task-photo-count" style={[type.small, styles.muted]}>
+            {t("taskPhotos.count", { count: addedCount, max: perTask })}
+          </Text>
+        ) : null}
       </View>
 
       <View style={styles.row}>
@@ -340,7 +350,11 @@ export function TaskPhotos({
         </View>
       ) : null}
 
-      {canAdd ? <Text style={[type.small, styles.muted]}>{t("taskPhotos.keptLine")}</Text> : null}
+      {canAdd ? (
+        <Text style={[type.small, styles.muted]}>
+          {t("taskPhotos.keptLine", { days: keepDays })}
+        </Text>
+      ) : null}
       {loadFailed ? (
         <Text testID="task-photo-load-error" style={[type.small, styles.muted]}>
           {t("taskPhotos.loadFailed")}

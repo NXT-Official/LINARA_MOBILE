@@ -10,6 +10,7 @@ import {
   isPhotosTableMissing,
   photoPath,
   photoRefusal,
+  photoRule,
   photoSuffix,
   sortPhotos,
   thumbPath,
@@ -79,6 +80,45 @@ describe("daysLeft", () => {
       expect(n).toBeGreaterThanOrEqual(0);
       expect(n).toBeLessThanOrEqual(7);
     }
+  });
+});
+
+describe("by plan", () => {
+  const plus = (days: number) => new Date(created + days * DAY).toISOString();
+  it("counts down from the photo's own date: 30 on Premium", () => {
+    expect(daysLeft(CREATED, created, plus(30))).toBe(30);
+    expect(daysLeft(CREATED, created + 8 * DAY, plus(30))).toBe(22);
+    expect(daysLeft(CREATED, created + 30 * DAY, plus(30))).toBe(0);
+    expect(daysLeft(CREATED, created - 9 * DAY, plus(30))).toBe(30);
+  });
+  it("a missing, junk or impossible date is 7 days", () => {
+    for (const bad of [null, undefined, "", "soon", plus(-1), CREATED]) {
+      expect(daysLeft(CREATED, created, bad)).toBe(7);
+    }
+  });
+  it("adds up to the plan's number, and never on a plan with none", () => {
+    const at = { online: true, busy: false };
+    expect(addBlockReason({ ...at, addedCount: 14, max: 15 })).toBeNull();
+    expect(addBlockReason({ ...at, addedCount: 15, max: 15 })).toBe("limit");
+    expect(addBlockReason({ ...at, addedCount: 0, max: 0 })).toBe("limit");
+    expect(addBlockReason({ ...at, addedCount: 0, max: Number.NaN })).toBe("limit");
+  });
+  it("reads the server's rule and refuses junk", () => {
+    expect(photoRule({ perTask: 0, keepDays: 7 })).toEqual({ perTask: 0, keepDays: 7 });
+    for (const bad of [
+      null,
+      "5",
+      [],
+      {},
+      { perTask: -1, keepDays: 7 },
+      { perTask: 5, keepDays: 0 },
+      { perTask: "5", keepDays: 7 },
+    ]) {
+      expect(photoRule(bad)).toBeNull();
+    }
+  });
+  it("reads the plan refusal", () => {
+    expect(photoRefusal("Photos aren't on this plan | ticket_photos_plan")).toBe("plan");
   });
 });
 
