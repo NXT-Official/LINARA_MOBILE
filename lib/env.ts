@@ -1,4 +1,5 @@
 import { readSupportChatUrl } from "./support-chat";
+import { DEFAULT_WEB_APP_URL } from "./web-app";
 /**
  * Centralized, validated access to build-time environment variables.
  *
@@ -45,7 +46,7 @@ export const WEB_APP_URL: string | null = rawWebAppUrl?.trim().replace(/\/+$/, "
 // inside the app (app/manager.tsx) until it is rebuilt natively. Falls back to
 // the deployed dashboard so a build without EXPO_PUBLIC_WEB_APP_URL still
 // opens it.
-export const MANAGER_DASHBOARD_URL = WEB_APP_URL ?? "https://linara-delta.vercel.app";
+export const MANAGER_DASHBOARD_URL = WEB_APP_URL ?? DEFAULT_WEB_APP_URL;
 
 // Optional: the Tawk.to support chat's direct chat link. Unset (or not an
 // https tawk.to link), the "Chat with support" button is hidden.
