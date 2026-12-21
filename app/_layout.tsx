@@ -20,6 +20,9 @@ import { SessionProvider } from "@/lib/session-context";
 import { useOfflineSync } from "@/hooks/use-offline-sync";
 import { usePushNotifications } from "@/hooks/use-push-notifications";
 
+// expo-router looks for this name: what shows when a screen crashes.
+export { CrashScreen as ErrorBoundary } from "@/components/ui/crash-screen";
+
 SplashScreen.preventAutoHideAsync();
 
 /** Needs a QueryClientProvider ancestor for useOfflineSync's cache invalidation, so it can't live in RootLayout itself. */

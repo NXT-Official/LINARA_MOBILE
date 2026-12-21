@@ -22,6 +22,10 @@
     "tapos": "Done",
     "nagloLoad": "Loading"
   },
+  "crash": {
+    "title": "Something went wrong",
+    "body": "Linara hit a problem on this screen. What you already saved is safe. Try again, or close the app and open it again."
+  },
   "startup": {
     "title": "This is taking a while",
     "body": "The internet may be slow. Try again, or log out and sign in again."
