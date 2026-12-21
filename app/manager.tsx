@@ -6,6 +6,7 @@ import { WebView, type WebViewMessageEvent, type WebViewNavigation } from "react
 import type { Session } from "@supabase/supabase-js";
 
 import { MANAGER_DASHBOARD_URL } from "@/lib/env";
+import { isDashboardUrl } from "@/lib/web-app";
 import { colors, fonts } from "@/lib/theme";
 import { useSession } from "@/lib/session-context";
 import { queryClient } from "@/lib/query-client";
@@ -321,7 +322,7 @@ function Dashboard({ session }: { session: Session | null }) {
 
   // Keep the dashboard in the app; anything else (a help link, say) opens outside it.
   const onShouldStartLoad = useCallback((request: WebViewNavigation) => {
-    if (request.url.startsWith(MANAGER_DASHBOARD_URL) || request.url.startsWith("about:")) {
+    if (isDashboardUrl(request.url, MANAGER_DASHBOARD_URL) || request.url.startsWith("about:")) {
       return true;
     }
     void Linking.openURL(request.url);

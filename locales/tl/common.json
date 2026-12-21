@@ -22,6 +22,10 @@
     "tapos": "Tapos",
     "nagloLoad": "Naglo-load"
   },
+  "crash": {
+    "title": "May nangyaring mali",
+    "body": "Nagkaproblema ang Linara sa screen na ito. Ligtas ang mga na-save mo na. Subukan ulit, o isara ang app at buksan muli."
+  },
   "startup": {
     "title": "Medyo natatagalan",
     "body": "Baka mahina ang internet. Subukan ulit, o mag-log out at mag-sign in muli."
