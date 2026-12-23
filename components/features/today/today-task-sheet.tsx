@@ -12,6 +12,7 @@ import { Text } from "@/components/ui/text";
 import { EditTaskForm, type TaskEdit } from "@/components/features/today/edit-task-form";
 import { TaskSheetView } from "@/components/features/today/task-sheet";
 import { TaskPhotos } from "@/components/features/today/task-photos";
+import { useTaskPhotoRule } from "@/hooks/use-task-photos";
 import { useT } from "@/lib/i18n/locale-context";
 import type { MessageKey } from "@/lib/i18n/instance";
 
@@ -71,6 +72,10 @@ export function TodayTaskSheet({
   updates?: ReactNode;
 }) {
   const t = useT();
+  const photoRule = useTaskPhotoRule(task?.id ?? null, visible);
+  // On a plan with no photos the finished-work photo isn't offered (the server
+  // would leave it off anyway); until the plan answers it isn't shown.
+  const photosOn = (photoRule?.perTask ?? 0) > 0;
   // The last task stays drawn while the sheet slides away (a finished task has left the lists).
   const [held, setHeld] = useState<SheetTask | null>(task);
   if (task && task !== held) setHeld(task);
@@ -148,7 +153,7 @@ export function TodayTaskSheet({
         </View>
       ) : null}
 
-      {shown.status === "in_progress" && !askingWhy && !editing ? (
+      {shown.status === "in_progress" && !askingWhy && !editing && (photosOn || photoUri) ? (
         <View style={styles.photoBlock}>
           {photoUri ? (
             <View style={styles.photoRow}>
