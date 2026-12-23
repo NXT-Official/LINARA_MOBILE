@@ -140,7 +140,7 @@
   "taskPhotos": {
     "title": "Photos",
     "count": "{count} of {max}",
-    "keptLine": "Photos are deleted after 1 week.",
+    "keptLine": "Photos are deleted after {days} days.",
     "deletedIn": "Deleted in {count} days. Save it to keep it.",
     "deletedTomorrow": "Deleted tomorrow. Save it to keep it.",
     "deletedToday": "Deleted today. Save it to keep it.",
@@ -152,7 +152,8 @@
     "pick": "Choose a photo",
     "you": "You",
     "manager": "Manager",
-    "limit": "A task can have 5 photos at most. Delete one to add another.",
+    "limit": "A task can have {max} photos at most. Delete one to add another.",
+    "plan": "Photos aren't on this household's plan.",
     "uploadFailed": "The photo didn't upload. Try again.",
     "saveFailed": "Couldn't save the photo. Try again.",
     "deleteFailed": "Couldn't delete the photo. Try again.",

@@ -1,17 +1,20 @@
 import { supabase } from "@/services/supabase";
 import { HOUSEHOLD_EVIDENCE_BUCKET, uploadEvidenceImage } from "@/services/media-upload";
 import {
+  DEFAULT_PHOTO_RULE,
   isPhotosTableMissing,
   photoPath,
   photoRefusal,
+  photoRule,
   photoSuffix,
   sortPhotos,
   thumbPath,
   type PhotoRefusal,
+  type PhotoRule,
 } from "@/lib/task-photos";
 
 /**
- * Photos on a task, kept one week (documentation/specs/task-photos-contract.md;
+ * Photos on a task (documentation/specs/task-photos-contract.md;
  * the table is public.ticket_photos from ../LINARA/supabase/add-task-photos.sql).
  * The generated database types are protected, so the row is typed by hand here.
  */
@@ -23,6 +26,8 @@ interface TicketPhotoRow {
   uploader_name: string | null;
   source: "added" | "completion" | null;
   created_at: string;
+  /** Not there before the server's add-plan-photos-and-limits.sql. */
+  expires_at?: string | null;
 }
 
 export interface TicketPhoto {
@@ -35,6 +40,8 @@ export interface TicketPhoto {
   /** 'completion' mirrors the finished-work photo; it does not count toward the limit. */
   source: "added" | "completion";
   createdAt: string;
+  /** When it is deleted; null means 7 days after createdAt. */
+  expiresAt: string | null;
   /** Short-lived URL of the small copy (or of the full photo when it has no thumbnail). */
   thumbUrl: string;
 }
@@ -48,7 +55,26 @@ export interface TicketPhotoList {
 /** Same 15-minute window as every other evidence read (media-upload.ts, the web). */
 const SIGNED_URL_SECONDS = 900;
 
-const COLUMNS = "id, ticket_id, storage_path, uploaded_by, uploader_name, source, created_at";
+/**
+ * How many photos this task's household may add, by its plan. A server without
+ * the rule yet gives the old 5 for 7 days; any other failure throws, so the
+ * last answer stays on screen. The server decides on every add regardless.
+ */
+export async function getTicketPhotoRule(ticketId: string): Promise<PhotoRule> {
+  const { data, error } = await supabase.rpc(
+    "ticket_photo_rule" as never,
+    {
+      p_ticket_id: ticketId,
+    } as never,
+  );
+  if (error) {
+    if (error.code === "PGRST202" || /could not find the function/i.test(error.message)) {
+      return DEFAULT_PHOTO_RULE;
+    }
+    throw new Error(error.message);
+  }
+  return photoRule(data) ?? DEFAULT_PHOTO_RULE;
+}
 
 /** The server's refusal of an add, with the reason code already read (null for any other failure). */
 export class TicketPhotoError extends Error {
@@ -74,7 +100,7 @@ function errorText(error: { message?: string; details?: string; hint?: string })
 export async function listTicketPhotos(ticketId: string): Promise<TicketPhotoList> {
   const { data, error } = await supabase
     .from("ticket_photos")
-    .select(COLUMNS)
+    .select("*")
     .eq("ticket_id", ticketId)
     .order("created_at", { ascending: false });
 
@@ -118,6 +144,7 @@ export async function listTicketPhotos(ticketId: string): Promise<TicketPhotoLis
       uploaderName: row.uploader_name,
       source: row.source === "completion" ? "completion" : "added",
       createdAt: row.created_at,
+      expiresAt: row.expires_at ?? null,
       thumbUrl,
     });
   });
@@ -138,7 +165,7 @@ async function removeObjects(path: string): Promise<void> {
  * thumbnail) into the TASK's household folder, then record it. A client
  * sends only { ticket_id, storage_path }; the server stamps who and when. If
  * the record is refused the uploaded files are removed again, so a refused
- * sixth photo leaves nothing behind. Throws TicketPhotoError for a refusal.
+ * photo leaves nothing behind. Throws TicketPhotoError for a refusal.
  */
 export async function addTicketPhoto(params: {
   ticketId: string;

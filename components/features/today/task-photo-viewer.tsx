@@ -13,8 +13,12 @@ import { useFocusRing } from "@/components/ui/use-focus-ring";
 import { useT, type Translate } from "@/lib/i18n/locale-context";
 
 /** The full countdown line ("Deleted in 3 days. Save it to keep it."). */
-export function countdownLine(t: Translate, createdAt: string, nowMs: number): string {
-  const left = daysLeft(createdAt, nowMs);
+export function countdownLine(
+  t: Translate,
+  photo: Pick<TicketPhoto, "createdAt" | "expiresAt">,
+  nowMs: number,
+): string {
+  const left = daysLeft(photo.createdAt, nowMs, photo.expiresAt);
   const kind = countdownKey(left);
   if (kind === "today") return t("taskPhotos.deletedToday");
   if (kind === "tomorrow") return t("taskPhotos.deletedTomorrow");
@@ -133,7 +137,7 @@ export function TaskPhotoViewer({
 
         <View style={styles.bottom}>
           <Text style={[type.small, styles.light]}>{who}</Text>
-          <Text style={[type.item, styles.light]}>{countdownLine(t, photo.createdAt, now)}</Text>
+          <Text style={[type.item, styles.light]}>{countdownLine(t, photo, now)}</Text>
           {failed ? <Text style={[type.small, styles.problem]}>{t("taskPhotos.gone")}</Text> : null}
           {error ? (
             <Text testID="task-photo-viewer-error" style={[type.small, styles.problem]}>

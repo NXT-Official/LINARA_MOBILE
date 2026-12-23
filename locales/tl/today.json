@@ -139,7 +139,7 @@
   "taskPhotos": {
     "title": "Mga litrato",
     "count": "{count} sa {max}",
-    "keptLine": "Buburahin ang mga litrato pagkalipas ng 1 linggo.",
+    "keptLine": "Buburahin ang mga litrato pagkalipas ng {days} araw.",
     "deletedIn": "Buburahin sa {count} araw. I-save mo para hindi mawala.",
     "deletedTomorrow": "Buburahin bukas. I-save mo para hindi mawala.",
     "deletedToday": "Buburahin ngayon. I-save mo para hindi mawala.",
@@ -151,7 +151,8 @@
     "pick": "Pumili ng litrato",
     "you": "Ikaw",
     "manager": "Manager",
-    "limit": "5 litrato lang ang puwede sa isang task. Magbura muna ng isa.",
+    "limit": "{max} litrato lang ang puwede sa isang task. Magbura muna ng isa.",
+    "plan": "Walang litrato sa plan ng bahay na ito.",
     "uploadFailed": "Hindi na-upload ang litrato. Subukan ulit.",
     "saveFailed": "Hindi na-save ang litrato. Subukan ulit.",
     "deleteFailed": "Hindi nabura ang litrato. Subukan ulit.",
