@@ -1,3 +1,4 @@
+import { isWeeklyRestDay } from "./hr-section";
 import { toIsoDate } from "./datetime-fields";
 
 /**
@@ -83,7 +84,7 @@ export function deriveRosaStatus(
 ): RosaAvailabilityStatus {
   const now = new Date(nowTs);
   const hour = now.getHours();
-  const isRestDay = now.getDay() === shift.weeklyRestDay;
+  const isRestDay = isWeeklyRestDay(now, shift.weeklyRestDay);
   const isQuiet = hour >= QUIET_START_HOUR || hour < QUIET_END_HOUR;
 
   if (isQuiet) {
