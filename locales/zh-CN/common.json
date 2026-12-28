@@ -129,7 +129,7 @@
     "itemsTaken": "你选的东西已经买了或在别的采购里。请重新选择。",
     "receiptNotSaved": "收据没有保存。",
     "confirmEmailSent": "我们已把确认链接发到 {email}。打开它，然后回到这里再点一次按钮完成。",
-    "emailTaken": "这个邮箱已经有账号了。请用你以前的密码，或者登录后在“我的记录”里输入邀请码。",
+    "emailTaken": "这个邮箱已经有账号了。请用你以前的密码，或者登录后再输入邀请码。",
     "requestNotSent": "申请没有发送。",
     "lastDayFuture": "你的最后一天必须是今天或以后。",
     "mobileNumber": "请输入以 09 开头的 11 位号码。",

@@ -7,12 +7,13 @@ import {
   View,
   type TextInput as NativeTextInput,
 } from "react-native";
-import { router } from "expo-router";
+import { Redirect, router } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useBackToClose } from "@/hooks/use-back-to-close";
 import { inviteCodeFieldProps, useInviteCheck } from "@/hooks/use-invite-check";
 import { useT } from "@/lib/i18n/locale-context";
+import { HR_SECTION_ENABLED } from "@/lib/hr-section";
 import { INVITE_CODE_LENGTH, inviteCodeFromInput } from "@/lib/invite-code";
 import { cleanNoticeText, noticeHasReason } from "@/lib/notice-reason";
 import { KeyboardScrollView } from "@/components/ui/keyboard-screen";
@@ -103,6 +104,16 @@ export default function RecordScreen() {
     enabled: Boolean(session),
   });
   const current = (employmentsQuery.data ?? []).find((e) => e.status === "ACTIVE") ?? null;
+  // HR hidden (lib/hr-section.ts): only joining a household is left here.
+  if (!HR_SECTION_ENABLED) {
+    if (current) return <Redirect href="/(app)/today" />;
+    return (
+      <View style={styles.screen}>
+        <MemberHeader title={t("record.household")} />
+        <RecordContent />
+      </View>
+    );
+  }
   return (
     <View style={styles.screen}>
       <MemberHeader
@@ -159,9 +170,9 @@ function RecordContent() {
               })}
             </Text>
           ) : null}
-          <PaymentConfirmations />
+          {HR_SECTION_ENABLED ? <PaymentConfirmations /> : null}
           {current ? <CurrentRecord employment={current} /> : <JoinHouseholdCard />}
-          {past.length > 0 ? <PastEmployments past={past} /> : null}
+          {HR_SECTION_ENABLED && past.length > 0 ? <PastEmployments past={past} /> : null}
         </>
       )}
     </KeyboardScrollView>
