@@ -2,6 +2,7 @@ import { ActivityIndicator, Linking, ScrollView, StyleSheet, View } from "react-
 import { router, useLocalSearchParams } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { HR_SECTION_ENABLED } from "@/lib/hr-section";
 import { useT } from "@/lib/i18n/locale-context";
 import { colors, fonts } from "@/lib/theme";
 import { PRIVACY_URL, TERMS_URL } from "@/lib/legal";
@@ -97,10 +98,12 @@ export default function ReviewTermsScreen() {
               label={t("review.restDay")}
               value={weekdayName(termsQuery.data.weeklyRestDay)}
             />
-            <TermRow
-              label={t("review.wage")}
-              value={`₱${termsQuery.data.monthlyRate.toLocaleString()}`}
-            />
+            {HR_SECTION_ENABLED ? (
+              <TermRow
+                label={t("review.wage")}
+                value={`₱${termsQuery.data.monthlyRate.toLocaleString()}`}
+              />
+            ) : null}
           </View>
 
           <PrimaryButton

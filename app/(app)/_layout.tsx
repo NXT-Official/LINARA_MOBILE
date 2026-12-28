@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useT } from "@/lib/i18n/locale-context";
 import type { MessageKey } from "@/lib/i18n/instance";
+import { HR_SECTION_ENABLED } from "@/lib/hr-section";
 import { featureOpen } from "@/lib/plan";
 import { pillMetrics, tabLook, type TabRoute } from "@/lib/tab-look";
 import { colors, type } from "@/lib/theme";
@@ -209,8 +210,13 @@ export default function AppTabsLayout() {
       <Tabs.Screen name="today" options={tabOptions("today")} />
       <Tabs.Screen name="week" options={tabOptions("week")} />
       <Tabs.Screen name="pantry" options={tabOptions("pantry")} />
-      <Tabs.Screen name="pay" options={tabOptions("pay")} />
-      <Tabs.Screen name="record" options={tabOptions("record")} />
+      {/* Hidden for now (lib/hr-section.ts). Between households "record" is
+          still where she joins the next one; it is just not a tab. */}
+      <Tabs.Screen name="pay" options={HR_SECTION_ENABLED ? tabOptions("pay") : { href: null }} />
+      <Tabs.Screen
+        name="record"
+        options={HR_SECTION_ENABLED ? tabOptions("record") : { href: null }}
+      />
       {/* Opened from the account sheet; not a tab. */}
       <Tabs.Screen name="privacy" options={{ href: null }} />
     </Tabs>

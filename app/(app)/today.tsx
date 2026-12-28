@@ -31,6 +31,7 @@ import { PrivateScratchpad } from "@/components/features/notes/PrivateScratchpad
 import { getMyHelperProfile } from "@/services/api/helper-profile";
 import { getMyRestOffRequests } from "@/services/api/rest-off";
 import { getMyLeave } from "@/services/api/leave";
+import { HR_SECTION_ENABLED } from "@/lib/hr-section";
 import { leaveCovers } from "@/lib/leave";
 import { toIsoDate } from "@/lib/datetime-fields";
 import { setHelperAvailability, setHelperOff } from "@/services/api/availability";
@@ -104,21 +105,24 @@ export default function TodayScreen() {
   const restOffQuery = useQuery({
     queryKey: ["rest-off-requests", helperId],
     queryFn: () => getMyRestOffRequests(helperId as string),
-    enabled: Boolean(helperId),
+    enabled: HR_SECTION_ENABLED && Boolean(helperId),
   });
   const leaveQuery = useQuery({
     queryKey: ["leave", helperId],
     queryFn: () => getMyLeave(helperId as string),
-    enabled: Boolean(helperId),
+    enabled: HR_SECTION_ENABLED && Boolean(helperId),
   });
   // Approved leave today counts as off all day, like an approved day off.
   const todayIso = toIsoDate(new Date());
-  const approvedTimeOff = [
-    ...(restOffQuery.data ?? []).filter((r) => r.status === "approved"),
-    ...(leaveQuery.data ?? [])
-      .filter((l) => l.status === "approved" && leaveCovers(l, todayIso))
-      .map(() => ({ restDate: todayIso, startTime: "00:00", endTime: "24:00" })),
-  ];
+  // Copies saved on the phone can outlive the switch, so it is checked here too.
+  const approvedTimeOff = !HR_SECTION_ENABLED
+    ? []
+    : [
+        ...(restOffQuery.data ?? []).filter((r) => r.status === "approved"),
+        ...(leaveQuery.data ?? [])
+          .filter((l) => l.status === "approved" && leaveCovers(l, todayIso))
+          .map(() => ({ restDate: todayIso, startTime: "00:00", endTime: "24:00" })),
+      ];
 
   const availability = useRosaAvailability(
     profileQuery.data

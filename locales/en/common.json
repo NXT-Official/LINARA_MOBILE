@@ -130,7 +130,7 @@
     "itemsTaken": "What you picked is already bought or on another run. Pick again.",
     "receiptNotSaved": "The receipt wasn't saved.",
     "confirmEmailSent": "We sent a confirmation link to {email}. Open it, then come back here and tap the button again to finish.",
-    "emailTaken": "This email already has an account. Use your old password, or sign in and enter the code in My Record.",
+    "emailTaken": "This email already has an account. Use your old password, or sign in and enter the code there.",
     "requestNotSent": "The request wasn't sent.",
     "lastDayFuture": "Your last day has to be today or later.",
     "mobileNumber": "Enter the 11-digit number, starting with 09.",

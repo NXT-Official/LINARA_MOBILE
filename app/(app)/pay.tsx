@@ -1,9 +1,11 @@
 import { useRef } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
+import { Redirect } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useT } from "@/lib/i18n/locale-context";
 import { KeyboardScrollView } from "@/components/ui/keyboard-screen";
+import { HR_SECTION_ENABLED } from "@/lib/hr-section";
 import { PAY_HR_ENABLED } from "@/lib/pay-hr";
 import { colors, space } from "@/lib/theme";
 import { getHouseholdCutoff } from "@/services/api/cutoff";
@@ -49,6 +51,7 @@ import { usePullRefresh } from "@/hooks/use-pull-refresh";
  */
 export default function PayScreen() {
   const t = useT();
+  if (!HR_SECTION_ENABLED) return <Redirect href="/(app)/today" />;
   return (
     <View style={styles.screen}>
       <MemberHeader

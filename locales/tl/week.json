@@ -26,7 +26,7 @@
     "restDay2": "rest day",
     "mayDayOff": "may day off",
     "walangNakaSchedule2": "walang naka-schedule",
-    "angShiftMoAngRest": "Ang mga shift, rest day, day off at naka-schedule mong gawain.",
+    "angShiftMoAngRest": "Ang mga shift, rest day at naka-schedule mong gawain.",
     "forAppointment": "Para sa {title}",
     "break": " · break {v1}–{v2}",
     "mulaKay": "Mula kay {createdByName}",

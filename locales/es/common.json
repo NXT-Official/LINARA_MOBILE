@@ -131,7 +131,7 @@
     "itemsTaken": "Lo que elegiste ya se compró o está en otra compra. Elige otra vez.",
     "receiptNotSaved": "No se guardó el recibo.",
     "confirmEmailSent": "Enviamos un enlace de confirmación a {email}. Ábrelo, vuelve aquí y toca el botón otra vez para terminar.",
-    "emailTaken": "Este correo ya tiene una cuenta. Usa tu contraseña anterior, o inicia sesión e ingresa el código en Mi registro.",
+    "emailTaken": "Este correo ya tiene una cuenta. Usa tu contraseña anterior, o inicia sesión e ingresa el código allí.",
     "requestNotSent": "No se envió la solicitud.",
     "lastDayFuture": "Tu último día tiene que ser hoy o después.",
     "mobileNumber": "Ingresa el número de 11 dígitos que empieza con 09.",
