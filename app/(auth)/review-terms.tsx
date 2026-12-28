@@ -94,15 +94,17 @@ export default function ReviewTermsScreen() {
               label={t("review.shift")}
               value={`${formatShiftTime(termsQuery.data.shiftStart)} – ${formatShiftTime(termsQuery.data.shiftEnd)}`}
             />
-            <TermRow
-              label={t("review.restDay")}
-              value={weekdayName(termsQuery.data.weeklyRestDay)}
-            />
             {HR_SECTION_ENABLED ? (
-              <TermRow
-                label={t("review.wage")}
-                value={`₱${termsQuery.data.monthlyRate.toLocaleString()}`}
-              />
+              <>
+                <TermRow
+                  label={t("review.restDay")}
+                  value={weekdayName(termsQuery.data.weeklyRestDay)}
+                />
+                <TermRow
+                  label={t("review.wage")}
+                  value={`₱${termsQuery.data.monthlyRate.toLocaleString()}`}
+                />
+              </>
             ) : null}
           </View>
 
