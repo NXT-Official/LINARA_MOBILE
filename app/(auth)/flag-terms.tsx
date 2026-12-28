@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 
+import { HR_SECTION_ENABLED } from "@/lib/hr-section";
 import { useT } from "@/lib/i18n/locale-context";
 import { cleanNoticeText, noticeHasReason } from "@/lib/notice-reason";
 import { RequestTimeoutError } from "@/lib/request-timeout";
@@ -76,24 +77,26 @@ export default function FlagTermsScreen() {
 
         <Text style={styles.label}>{t("flag.which")}</Text>
         <View style={styles.categoryRow} accessibilityRole="radiogroup">
-          {FLAG_CATEGORIES.map((category) => {
-            const selected = category.value === field;
-            return (
-              <Pressable
-                accessibilityRole="radio"
-                accessibilityState={{ checked: selected }}
-                key={category.value}
-                onPress={() => setField(category.value)}
-                style={[styles.categoryChip, selected && styles.categoryChipSelected]}
-              >
-                <Text
-                  style={[styles.categoryChipText, selected && styles.categoryChipTextSelected]}
+          {FLAG_CATEGORIES.filter((c) => HR_SECTION_ENABLED || c.value !== "wage").map(
+            (category) => {
+              const selected = category.value === field;
+              return (
+                <Pressable
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: selected }}
+                  key={category.value}
+                  onPress={() => setField(category.value)}
+                  style={[styles.categoryChip, selected && styles.categoryChipSelected]}
                 >
-                  {t(category.label)}
-                </Text>
-              </Pressable>
-            );
-          })}
+                  <Text
+                    style={[styles.categoryChipText, selected && styles.categoryChipTextSelected]}
+                  >
+                    {t(category.label)}
+                  </Text>
+                </Pressable>
+              );
+            },
+          )}
         </View>
 
         <View style={styles.noteField}>

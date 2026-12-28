@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { HR_SECTION_ENABLED } from "@/lib/hr-section";
 import { useT } from "@/lib/i18n/locale-context";
 import { colors, radii, space, type } from "@/lib/theme";
 import { shiftHoursLabel, shortShiftTime } from "@/lib/shift-chips";
@@ -143,14 +144,14 @@ function WeekContent() {
   const restOffQuery = useQuery({
     queryKey: ["rest-off-requests", helperId],
     queryFn: () => getMyRestOffRequests(helperId as string),
-    enabled: Boolean(helperId),
+    enabled: HR_SECTION_ENABLED && Boolean(helperId),
   });
 
   // Same key as My Pay, so one fetch serves both.
   const leaveQuery = useQuery({
     queryKey: ["leave", helperId],
     queryFn: () => getMyLeave(helperId as string),
-    enabled: Boolean(helperId),
+    enabled: HR_SECTION_ENABLED && Boolean(helperId),
   });
 
   useRealtimeSubscription(
@@ -182,7 +183,7 @@ function WeekContent() {
     setSelected(null);
   };
 
-  const timeOff: WeekTimeOff[] = restOffQuery.data ?? [];
+  const timeOff: WeekTimeOff[] = HR_SECTION_ENABLED ? (restOffQuery.data ?? []) : [];
   const days: WeekDay<WeekTask>[] = profile
     ? buildDays(
         range.start,
@@ -191,7 +192,7 @@ function WeekContent() {
         profile.weeklyRestDay,
         weekQuery.data ?? [],
         timeOff,
-        leaveQuery.data ?? [],
+        HR_SECTION_ENABLED ? (leaveQuery.data ?? []) : [],
         timeZone,
       )
     : [];
