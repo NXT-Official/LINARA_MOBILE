@@ -1,3 +1,4 @@
+import { isWeeklyRestDay } from "./hr-section";
 import { tr } from "./i18n/instance";
 
 /**
@@ -126,7 +127,7 @@ export function dayPhase(
   now: Date,
   shift: { shiftStart: string; shiftEnd: string; weeklyRestDay: number },
 ): DayPhase {
-  if (now.getDay() === shift.weeklyRestDay) return "rest_day";
+  if (isWeeklyRestDay(now, shift.weeklyRestDay)) return "rest_day";
   const h = now.getHours();
   if (h >= 22 || h < 6) return "night";
   const toMin = (t: string) => {

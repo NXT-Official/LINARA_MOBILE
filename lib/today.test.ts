@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   dayPhase,
@@ -11,6 +11,16 @@ import {
   summarizeToday,
   type DayTicket,
 } from "./today";
+
+// Rest days show and count only while HR does (hr-section.ts). ON keeps that
+// behaviour tested; the "HR hidden" tests turn it off.
+const hr = vi.hoisted(() => ({ on: true }));
+vi.mock("./hr-section", () => ({
+  get HR_SECTION_ENABLED() {
+    return hr.on;
+  },
+  isWeeklyRestDay: (date: Date, day: number) => hr.on && date.getDay() === day,
+}));
 
 // Built from local parts, so these hold in any time zone the suite runs under.
 const at = (d: number, h: number, m = 0) => new Date(2026, 8, d, h, m).toISOString();
@@ -103,6 +113,12 @@ describe("dayPhase", () => {
 
   it("puts the rest day first", () => {
     expect(dayPhase(new Date(2026, 9, 4, 10), shift)).toBe("rest_day"); // Sun 4 Oct
+  });
+
+  it("is an ordinary working day while HR is hidden", () => {
+    hr.on = false;
+    expect(dayPhase(new Date(2026, 9, 4, 10), shift)).toBe("on_shift");
+    hr.on = true;
   });
 });
 

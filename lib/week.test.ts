@@ -14,6 +14,16 @@ import {
   weekStartFromOffset,
 } from "./week";
 
+// Rest days show and count only while HR does (hr-section.ts). ON keeps that
+// behaviour tested; the "HR hidden" tests turn it off.
+const hr = vi.hoisted(() => ({ on: true }));
+vi.mock("./hr-section", () => ({
+  get HR_SECTION_ENABLED() {
+    return hr.on;
+  },
+  isWeeklyRestDay: (date: Date, day: number) => hr.on && date.getDay() === day,
+}));
+
 // Local-time instants so this holds in any time zone.
 const at = (d: number, h: number) => new Date(2026, 8, d, h, 0).toISOString();
 const now = new Date(2026, 8, 30, 22, 0); // Wed 30 Sep 2026, 10 PM
@@ -304,6 +314,13 @@ describe("rest day on a Monday-first week", () => {
   it("tolerates a missing rest day (null from the server)", () => {
     const days = buildDays(monday, 7, new Date(2026, 10, 18, 9), null as unknown as number, []);
     expect(days.some((d) => d.isRestDay)).toBe(false);
+  });
+  it("flags no day while HR is hidden", () => {
+    hr.on = false;
+    const days = buildDays(monday, 7, new Date(2026, 10, 22, 9), 0, []);
+    expect(days.some((d) => d.isRestDay)).toBe(false);
+    expect(dayRowKind(days[6])).toBe("today");
+    hr.on = true;
   });
   it("today can be the rest day: both flags are set", () => {
     const days = buildDays(monday, 7, new Date(2026, 10, 22, 9), 0, []); // Sun 22 Nov

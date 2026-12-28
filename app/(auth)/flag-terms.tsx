@@ -77,26 +77,26 @@ export default function FlagTermsScreen() {
 
         <Text style={styles.label}>{t("flag.which")}</Text>
         <View style={styles.categoryRow} accessibilityRole="radiogroup">
-          {FLAG_CATEGORIES.filter((c) => HR_SECTION_ENABLED || c.value !== "wage").map(
-            (category) => {
-              const selected = category.value === field;
-              return (
-                <Pressable
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                  key={category.value}
-                  onPress={() => setField(category.value)}
-                  style={[styles.categoryChip, selected && styles.categoryChipSelected]}
+          {FLAG_CATEGORIES.filter(
+            (c) => HR_SECTION_ENABLED || (c.value !== "wage" && c.value !== "restDay"),
+          ).map((category) => {
+            const selected = category.value === field;
+            return (
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected }}
+                key={category.value}
+                onPress={() => setField(category.value)}
+                style={[styles.categoryChip, selected && styles.categoryChipSelected]}
+              >
+                <Text
+                  style={[styles.categoryChipText, selected && styles.categoryChipTextSelected]}
                 >
-                  <Text
-                    style={[styles.categoryChipText, selected && styles.categoryChipTextSelected]}
-                  >
-                    {t(category.label)}
-                  </Text>
-                </Pressable>
-              );
-            },
-          )}
+                  {t(category.label)}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
 
         <View style={styles.noteField}>

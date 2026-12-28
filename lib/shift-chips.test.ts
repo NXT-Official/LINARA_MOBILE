@@ -1,7 +1,17 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { i18n } from "./i18n/instance";
 import { restDayLabel, shiftHoursLabel } from "./shift-chips";
+
+// Rest days show and count only while HR does (hr-section.ts). ON keeps that
+// behaviour tested; the "HR hidden" tests turn it off.
+const hr = vi.hoisted(() => ({ on: true }));
+vi.mock("./hr-section", () => ({
+  get HR_SECTION_ENABLED() {
+    return hr.on;
+  },
+  isWeeklyRestDay: (date: Date, day: number) => hr.on && date.getDay() === day,
+}));
 
 describe("header chips", () => {
   beforeEach(async () => {
@@ -56,6 +66,12 @@ describe("header chips", () => {
     for (const bad of [-1, 7, 1.5, Number.NaN, null, undefined, "0", Infinity]) {
       expect([String(bad), restDayLabel(bad)]).toEqual([String(bad), null]);
     }
+  });
+
+  it("no rest day chip while HR is hidden", () => {
+    hr.on = false;
+    expect(restDayLabel(0)).toBeNull();
+    hr.on = true;
   });
 
   it("follows her language", async () => {

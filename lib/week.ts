@@ -1,3 +1,4 @@
+import { isWeeklyRestDay } from "./hr-section";
 import { toIsoDate } from "./datetime-fields";
 import { startOfToday } from "./today";
 import { tr, trList } from "./i18n/instance";
@@ -208,7 +209,7 @@ export function buildDays<T extends WeekTicket>(
       }),
       isToday: iso === todayIso,
       isPast: iso < todayIso,
-      isRestDay: date.getDay() === weeklyRestDay,
+      isRestDay: isWeeklyRestDay(date, weeklyRestDay),
       tickets: inDay,
       timeOff: timeOff
         .filter((o) => o.restDate === iso && (o.status === "approved" || o.status === "pending"))

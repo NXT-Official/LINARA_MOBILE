@@ -26,7 +26,7 @@
     "restDay2": "rest day",
     "mayDayOff": "day off",
     "walangNakaSchedule2": "nothing scheduled",
-    "angShiftMoAngRest": "Your shifts, rest days and scheduled workdays.",
+    "angShiftMoAngRest": "Your shifts and scheduled workdays.",
     "forAppointment": "For {title}",
     "break": " · break {v1}–{v2}",
     "mulaKay": "From {createdByName}",

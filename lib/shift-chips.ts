@@ -1,3 +1,4 @@
+import { HR_SECTION_ENABLED } from "./hr-section";
 import { formatShiftTime } from "./format";
 import { tr } from "./i18n/instance";
 import { dayNames } from "./week";
@@ -21,8 +22,9 @@ export function shiftHoursLabel(start: unknown, end: unknown): string | null {
   return tr("dates.range", { from: shortShiftTime(start), to: shortShiftTime(end) });
 }
 
-/** "Rest day: Sunday" for the second chip; null when the day is not 0 (Sunday) to 6. */
+/** "Rest day: Sunday" for the second chip; null when the day is not 0 (Sunday) to 6, or while HR is hidden. */
 export function restDayLabel(day: unknown): string | null {
+  if (!HR_SECTION_ENABLED) return null;
   if (typeof day !== "number" || !Number.isInteger(day) || day < 0 || day > 6) return null;
   const name = dayNames()[day];
   return name ? tr("today.restDayChip", { day: name }) : null;
