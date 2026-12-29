@@ -33,7 +33,7 @@ import { useT } from "@/lib/i18n/locale-context";
  * 2026-10-02). Tapping a task opens its sheet (steps, note, updates thread
  * with the household, Start, the photo and "Something wrong?" live there).
  *
- * "timeline" (her choice of Today layout, "Hours") keeps it open and marks
+ * "timeline" (her choice of Today layout, "Timeline") keeps it open and marks
  * where now falls in the day. With more than one house, each task says where
  * it is, and the house she picked narrows the list.
  */
