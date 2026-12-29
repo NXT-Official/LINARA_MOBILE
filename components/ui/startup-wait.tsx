@@ -3,6 +3,8 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { useT } from "@/lib/i18n/locale-context";
 import { colors, fonts } from "@/lib/theme";
+import { logLogin } from "@/lib/login-log";
+import { showNoInternet } from "@/lib/no-internet-popup";
 import { queryClient } from "@/lib/query-client";
 import { useSession } from "@/lib/session-context";
 import { TIMED_OUT, withinTime } from "@/lib/time-limit";
@@ -21,7 +23,9 @@ const SIGN_OUT_MS = 8_000;
  * whether the account is a helper or a manager, her household. None of those
  * has a time limit of its own, and on an older phone a stalled storage read
  * or token refresh never fails, so after a while this offers Try again and a
- * way back to sign-in instead of spinning forever.
+ * way back to sign-in instead of spinning forever, and asks her to connect to
+ * the internet. With no session read yet there is nothing to try again for:
+ * she goes straight to sign-in.
  *
  * Signing out still refuses while she has actions waiting to sync
  * (signOutHelper), so this never drops her work. Only a sign-out that itself
@@ -37,9 +41,14 @@ export function StartupWait() {
   // Counts again from zero each time she taps Try again.
   useEffect(() => {
     if (stalled) return;
-    const timer = setTimeout(() => setStalled(true), STALL_MS);
+    const timer = setTimeout(() => {
+      logLogin("LGN-STARTUP-TIMEOUT", `${STALL_MS} ms, ${session ? "signed in" : "no session"}`);
+      showNoInternet("LGN-STARTUP-TIMEOUT");
+      if (session) setStalled(true);
+      else dropSession();
+    }, STALL_MS);
     return () => clearTimeout(timer);
-  }, [stalled]);
+  }, [stalled, session, dropSession]);
 
   const tryAgain = () => {
     setError(null);

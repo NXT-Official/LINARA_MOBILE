@@ -1,4 +1,5 @@
 import type { MessageKey } from "./i18n/instance";
+import { SHIFT_SECTION_ENABLED } from "./shift-section";
 
 export type ChipVariant = "green" | "apricot" | "grey" | "rose";
 
@@ -28,7 +29,7 @@ export function taskChips(status: string, afterHours = false): TaskChipSpec[] {
               ? { variant: "grey", key: "task.cancelled" }
               : null;
   const chips = main ? [main] : [];
-  if (afterHours === true && status !== "done" && status !== "cancelled") {
+  if (SHIFT_SECTION_ENABLED && afterHours === true && status !== "done" && status !== "cancelled") {
     chips.push({ variant: "apricot", key: "today.chipAfterHours" });
   }
   return chips;

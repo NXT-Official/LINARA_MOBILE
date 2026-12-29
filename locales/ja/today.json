@@ -71,7 +71,7 @@
     "doneOfTotal": "{total} 件中 {done} 件完了",
     "nowAt": "今 · {time}",
     "utosMeta": "{time} · {name} から",
-    "leftForNextShift": "あと {count} 件残っています。次のシフトまでリストに残ります。",
+    "leftForNextShift": "あと {count} 件残っています。リストに残ります。",
     "onHoldCount": "{count} 件保留中。管理者は Pass で見られます。",
     "fromName": "{name} から",
     "notesTitle": "プライベートメモ",

@@ -71,7 +71,7 @@
     "doneOfTotal": "{done} sa {total} tapos na",
     "nowAt": "Ngayon · {time}",
     "utosMeta": "{time} · mula kay {name}",
-    "leftForNextShift": "May {count} pang natitira. Nasa listahan mo pa rin sila para sa susunod mong shift.",
+    "leftForNextShift": "May {count} pang natitira. Nasa listahan mo pa rin.",
     "onHoldCount": "{count} naka-hold. Nakikita ito ng manager sa Pass nila.",
     "fromName": "Mula kay {name}",
     "notesTitle": "Pribadong tala",

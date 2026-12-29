@@ -3,15 +3,14 @@ import { StyleSheet } from "react-native";
 import { router } from "expo-router";
 
 import { useT } from "@/lib/i18n/locale-context";
-import {
-  ACCOUNT_REQUEST_TIMEOUT_MS,
-  RequestTimeoutError,
-  withTimeout,
-} from "@/lib/request-timeout";
+import { LOGIN_TIMEOUT_MS, loginFailure } from "@/lib/login-failure";
+import { logLogin } from "@/lib/login-log";
+import { showNoInternet } from "@/lib/no-internet-popup";
+import { RequestTimeoutError, withTimeout } from "@/lib/request-timeout";
 import { isEmailFormat } from "@/lib/email-format";
 import { colors } from "@/lib/theme";
 import { queryClient } from "@/lib/query-client";
-import { accountKindKey } from "@/hooks/use-account-kind";
+import { accountKindKey, saveAccountKind } from "@/hooks/use-account-kind";
 import { supabase } from "@/services/supabase";
 import { signIn } from "@/services/api/auth";
 import { AuthFrame, AuthHeading, SwitchLink } from "@/components/ui/auth-frame";
@@ -48,11 +47,18 @@ export default function SignInScreen() {
     setLoading(true);
     setError(null);
     try {
-      const kind = await withTimeout(() => signIn(email, password), ACCOUNT_REQUEST_TIMEOUT_MS);
-      const { data } = await supabase.auth.getSession();
-      queryClient.setQueryData(accountKindKey(data.session?.user.id), kind);
+      const { kind, userId } = await withTimeout(async (signal) => {
+        const signedInAs = await signIn(email, password, signal);
+        const { data } = await supabase.auth.getSession();
+        return { kind: signedInAs, userId: data.session?.user.id };
+      }, LOGIN_TIMEOUT_MS);
+      queryClient.setQueryData(accountKindKey(userId), kind);
+      if (userId) void saveAccountKind(userId, kind).catch(() => {});
       router.replace(kind === "manager" ? "/manager" : "/(app)/today");
     } catch (err) {
+      const failure = loginFailure(err);
+      logLogin(failure.code, failure.detail);
+      if (failure.noInternet) showNoInternet(failure.code);
       // No answer within the limit: the phone's own English must not reach her.
       setError(
         err instanceof Error && !(err instanceof RequestTimeoutError)

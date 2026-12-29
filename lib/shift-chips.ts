@@ -1,5 +1,6 @@
 import { HR_SECTION_ENABLED } from "./hr-section";
 import { formatShiftTime } from "./format";
+import { SHIFT_SECTION_ENABLED } from "./shift-section";
 import { tr } from "./i18n/instance";
 import { dayNames } from "./week";
 
@@ -16,9 +17,9 @@ export function shortShiftTime(time: string): string {
   return Number(time.split(":")[1]) === 0 ? full.replace(":00", "") : full;
 }
 
-/** "7 AM – 7 PM" for the header's hours chip; null when either end is missing or not a time. */
+/** "7 AM – 7 PM" for the header's hours chip; null when either end is missing or not a time, or while shifts are hidden. */
 export function shiftHoursLabel(start: unknown, end: unknown): string | null {
-  if (!valid(start) || !valid(end)) return null;
+  if (!SHIFT_SECTION_ENABLED || !valid(start) || !valid(end)) return null;
   return tr("dates.range", { from: shortShiftTime(start), to: shortShiftTime(end) });
 }
 

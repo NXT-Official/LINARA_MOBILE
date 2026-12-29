@@ -26,6 +26,11 @@
     "title": "Algo salió mal",
     "body": "Linara tuvo un problema en esta pantalla. Lo que ya guardaste está a salvo. Inténtalo de nuevo, o cierra la app y vuelve a abrirla."
   },
+  "noInternet": {
+    "title": "Conéctate a internet",
+    "body": "Revisa tu Wi-Fi o tus datos móviles y vuelve a intentarlo.",
+    "ok": "Aceptar"
+  },
   "startup": {
     "title": "Esto está tardando",
     "body": "Puede que el internet esté lento. Inténtalo de nuevo, o cierra sesión y vuelve a entrar."

@@ -7,6 +7,7 @@ import { HR_SECTION_ENABLED } from "@/lib/hr-section";
 import { useT } from "@/lib/i18n/locale-context";
 import { colors, radii, space, type } from "@/lib/theme";
 import { shiftHoursLabel, shortShiftTime } from "@/lib/shift-chips";
+import { SHIFT_SECTION_ENABLED } from "@/lib/shift-section";
 import { taskSheetLabel } from "@/lib/task-label";
 import { TaskSheetView } from "@/components/features/today/task-sheet";
 import { TaskPhotos } from "@/components/features/today/task-photos";
@@ -160,15 +161,16 @@ function WeekContent() {
     profile?.householdId,
   );
 
-  const hours = profile
-    ? (shiftHoursLabel(profile.shiftStart, profile.shiftEnd) ?? "") +
-      (profile.breakStart && profile.breakEnd
-        ? t("week.break", {
-            v1: shortShiftTime(profile.breakStart),
-            v2: shortShiftTime(profile.breakEnd),
-          })
-        : "")
-    : "";
+  const hours =
+    SHIFT_SECTION_ENABLED && profile
+      ? (shiftHoursLabel(profile.shiftStart, profile.shiftEnd) ?? "") +
+        (profile.breakStart && profile.breakEnd
+          ? t("week.break", {
+              v1: shortShiftTime(profile.breakStart),
+              v2: shortShiftTime(profile.breakEnd),
+            })
+          : "")
+      : "";
   const shiftLine = hours ? t("week.shiftLabel", { hours }) : "";
 
   const showingNow = mode === "week" ? weekOffset === 0 : monthOffset === 0;

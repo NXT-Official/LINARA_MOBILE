@@ -25,6 +25,7 @@ import { useTodayLayout } from "@/hooks/use-today-layout";
 import { useWorkplaces } from "@/hooks/use-workplaces";
 import { FocusDeck } from "@/components/features/today/focus-deck";
 import { getBoardClosed } from "@/services/api/household";
+import { SHIFT_SECTION_ENABLED } from "@/lib/shift-section";
 import { dayPhase, deckFor, focusIndex } from "@/lib/today";
 import { QuickUtosFeed } from "@/components/features/utos/quick-utos-feed";
 import { PrivateScratchpad } from "@/components/features/notes/PrivateScratchpad";
@@ -416,7 +417,7 @@ export default function TodayScreen() {
   return (
     <KeyboardScreen>
       <MemberHeader greeting>
-        {profileQuery.isError ? null : (
+        {profileQuery.isError || !SHIFT_SECTION_ENABLED ? null : (
           <ShiftCard
             profile={profileQuery.data ?? null}
             availability={availability}
@@ -435,7 +436,9 @@ export default function TodayScreen() {
           <Skeleton />
         ) : profileQuery.isError || !profileQuery.data ? (
           <LoadError
-            message={t("today.hindiMaLoadAngShift")}
+            message={t(
+              SHIFT_SECTION_ENABLED ? "today.hindiMaLoadAngShift" : "today.hindiMaLoadAngTask",
+            )}
             onRetry={() => void profileQuery.refetch()}
             retrying={profileQuery.isFetching}
           />
@@ -472,7 +475,8 @@ export default function TodayScreen() {
 
                 {focusTask ? (
                   <>
-                    {closeReason ? (
+                    {closeReason &&
+                    (SHIFT_SECTION_ENABLED || focusTask.status === "in_progress") ? (
                       <Text style={[type.small, styles.afterHoursNote]}>
                         {focusTask.status === "in_progress"
                           ? t("today.tapusinMoLangItongSinimulan")

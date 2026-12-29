@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import type { Session } from "@supabase/supabase-js";
+import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 
+import { logLogin } from "@/lib/login-log";
+import { showNoInternet } from "@/lib/no-internet-popup";
 import { clearSavedRecord } from "@/lib/query-persist";
 import { supabase } from "@/services/supabase";
 
@@ -32,7 +34,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const reload = useCallback(() => {
     supabase.auth
       .getSession()
-      .then(({ data }) => setSession(data.session))
+      .then(({ data, error }) => {
+        setSession(data.session);
+        // Signed in, but the session couldn't be renewed: say why she's at sign-in.
+        if (!data.session && error && isAuthRetryableFetchError(error)) {
+          logLogin("LGN-SESSION-READ", `status ${error.status}, ${error.message}`);
+          showNoInternet("LGN-SESSION-READ");
+        }
+      })
       .catch((err: unknown) => {
         // Storage that can't be read: carry on signed out, to the sign-in screen.
         console.warn("[session] Couldn't read the saved session:", (err as Error).message);

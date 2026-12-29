@@ -52,3 +52,9 @@ export const MANAGER_DASHBOARD_URL = WEB_APP_URL ?? DEFAULT_WEB_APP_URL;
 // https tawk.to link), the "Chat with support" button is hidden.
 // eslint-disable-next-line no-restricted-syntax -- sole, validated process.env access point
 export const SUPPORT_CHAT_URL = readSupportChatUrl(process.env.EXPO_PUBLIC_SUPPORT_CHAT_URL);
+
+// Login problems are logged, with their codes, in development builds only: run
+// from Metro, or built with this flag (eas.json sets it on the builds that use
+// the development database). Live builds stay silent.
+// eslint-disable-next-line no-restricted-syntax -- sole, validated process.env access point
+export const DEBUG_LOGS: boolean = __DEV__ || process.env.EXPO_PUBLIC_DEBUG_LOGS === "1";

@@ -7,6 +7,7 @@ import { useT } from "@/lib/i18n/locale-context";
 import { colors, fonts } from "@/lib/theme";
 import { PRIVACY_URL, TERMS_URL } from "@/lib/legal";
 import { formatShiftTime, weekdayName } from "@/lib/format";
+import { SHIFT_SECTION_ENABLED } from "@/lib/shift-section";
 import { useSession } from "@/lib/session-context";
 import { textParts } from "@/lib/i18n/translate";
 import { joinHousehold } from "@/services/api/employment";
@@ -90,10 +91,12 @@ export default function ReviewTermsScreen() {
           <View style={styles.card}>
             <TermRow label={t("review.name")} value={termsQuery.data.name} />
             <TermRow label={t("review.station")} value={termsQuery.data.station} />
-            <TermRow
-              label={t("review.shift")}
-              value={`${formatShiftTime(termsQuery.data.shiftStart)} – ${formatShiftTime(termsQuery.data.shiftEnd)}`}
-            />
+            {SHIFT_SECTION_ENABLED ? (
+              <TermRow
+                label={t("review.shift")}
+                value={`${formatShiftTime(termsQuery.data.shiftStart)} – ${formatShiftTime(termsQuery.data.shiftEnd)}`}
+              />
+            ) : null}
             {HR_SECTION_ENABLED ? (
               <>
                 <TermRow

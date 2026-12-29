@@ -7,14 +7,20 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "environment": "development"
+      "environment": "development",
+      "env": {
+        "EXPO_PUBLIC_DEBUG_LOGS": "1"
+      }
     },
     "debug": {
       "distribution": "internal",
       "android": {
         "gradleCommand": ":app:assembleDebug"
       },
-      "environment": "development"
+      "environment": "development",
+      "env": {
+        "EXPO_PUBLIC_DEBUG_LOGS": "1"
+      }
     },
     "preview": {
       "distribution": "internal",
