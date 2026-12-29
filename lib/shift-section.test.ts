@@ -45,6 +45,12 @@ describe("hours and shifts are hidden in the member app", () => {
     expect(taskChips("todo", true)).toEqual([{ variant: "green", key: "today.chipToday" }]);
   });
 
+  it.each(readdirSync("locales") as string[])("%s does not call a Today view Hours", (lang) => {
+    const { layout } = JSON.parse(readFileSync(`locales/${lang}/today.json`, "utf8"));
+    expect(layout.timeline).toBeTruthy();
+    expect(layout.timeline).not.toMatch(/^(hours|oras|horas|时间|時間)$/i);
+  });
+
   it.each(FILES)("$path leaves no shift wording on her screens", ({ name, path }) => {
     const left = strings(JSON.parse(readFileSync(path, "utf8")))
       .filter(([key]) => !BEHIND_THE_SWITCH.has(`${name}.${key}`))

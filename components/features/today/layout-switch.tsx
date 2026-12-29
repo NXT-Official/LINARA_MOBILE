@@ -11,7 +11,7 @@ type Option = SegmentedOption<TodayLayout> & { testID: string };
 
 /**
  * Her choice of how Today shows the day (member reference page 9, "View
- * switch"): Focus, List, Hours. The keys stay focus / list / timeline, so the
+ * switch"): Focus, List, Timeline. The keys stay focus / list / timeline, so the
  * choice she saved before still applies.
  */
 export function LayoutSwitch({
