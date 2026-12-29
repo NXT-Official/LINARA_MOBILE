@@ -6,6 +6,7 @@ import { HR_SECTION_ENABLED } from "@/lib/hr-section";
 import { useT } from "@/lib/i18n/locale-context";
 import { cleanNoticeText, noticeHasReason } from "@/lib/notice-reason";
 import { RequestTimeoutError } from "@/lib/request-timeout";
+import { SHIFT_SECTION_ENABLED } from "@/lib/shift-section";
 import { colors, fonts } from "@/lib/theme";
 import { flagDiscrepancy } from "@/services/api/handshake";
 import { KEYBOARD_BEHAVIOR, useKeyboardOffset } from "@/components/ui/keyboard-screen";
@@ -78,7 +79,9 @@ export default function FlagTermsScreen() {
         <Text style={styles.label}>{t("flag.which")}</Text>
         <View style={styles.categoryRow} accessibilityRole="radiogroup">
           {FLAG_CATEGORIES.filter(
-            (c) => HR_SECTION_ENABLED || (c.value !== "wage" && c.value !== "restDay"),
+            (c) =>
+              (HR_SECTION_ENABLED || (c.value !== "wage" && c.value !== "restDay")) &&
+              (SHIFT_SECTION_ENABLED || c.value !== "shift"),
           ).map((category) => {
             const selected = category.value === field;
             return (

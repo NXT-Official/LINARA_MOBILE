@@ -26,7 +26,7 @@
     "restDay2": "休息日",
     "mayDayOff": "有休息日",
     "walangNakaSchedule2": "没有安排",
-    "angShiftMoAngRest": "你的班次和已安排的工作日。",
+    "angShiftMoAngRest": "按天查看你已安排的任务。",
     "forAppointment": "为了 {title}",
     "break": " · 休息 {v1}–{v2}",
     "mulaKay": "来自 {createdByName}",
