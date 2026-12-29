@@ -3,10 +3,13 @@ import { ActivityIndicator, Alert, BackHandler, Linking, StyleSheet, View } from
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from "react-native-webview";
-import type { Session } from "@supabase/supabase-js";
+import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 
 import { MANAGER_DASHBOARD_URL } from "@/lib/env";
 import { isDashboardUrl } from "@/lib/web-app";
+import { DASHBOARD_TIMEOUT_MS, readyScript, type LoginErrorCode } from "@/lib/login-failure";
+import { logLogin } from "@/lib/login-log";
+import { showNoInternet } from "@/lib/no-internet-popup";
 import { colors, fonts } from "@/lib/theme";
 import { useSession } from "@/lib/session-context";
 import { queryClient } from "@/lib/query-client";
@@ -30,6 +33,8 @@ type BridgeMessage =
   | { type: "signed-out" }
   | { type: "session-lost" }
   | { type: "back"; handled: boolean }
+  // The page has settled (readyScript): the wait is over.
+  | { type: "ready" }
   // From ../LINARA/src/lib/mobile-app.ts: the signed-out sign-up page's
   // "log in", "I work in a household" and the like (QA LMM-A6).
   | {
@@ -170,7 +175,7 @@ function startFor(session: Session | null) {
   return {
     // No session only comes from create-account.tsx's "Employer ako".
     url: `${MANAGER_DASHBOARD_URL}${session ? "/manager/pass" : "/login?mode=signup"}`,
-    script: bootScript(session),
+    script: `${bootScript(session)}\n${readyScript(session ? TOKEN_KEY : null)}`,
   };
 }
 
@@ -183,15 +188,42 @@ function Dashboard({ session }: { session: Session | null }) {
   const recoveriesRef = useRef(0);
   const signingOutRef = useRef(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [ready, setReady] = useState(false);
   const [webKey, setWebKey] = useState(0);
   const backTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Fixed for the life of each WebView: later sessions reach it by injection.
   const [start, setStart] = useState(() => startFor(session));
 
+  /**
+   * Stops waiting on the page: back to the screen before when nobody is signed
+   * in (sign-up), else the retry screen, which can also log out.
+   */
+  const giveUp = useCallback(
+    (code: LoginErrorCode, detail = "") => {
+      logLogin(code, detail);
+      // A server that answers with an error is not her internet.
+      if (code !== "LGN-DASHBOARD-HTTP") showNoInternet(code);
+      if (!session && router.canGoBack()) router.back();
+      else setLoadFailed(true);
+    },
+    [session],
+  );
+
+  // Android's WebView has no time limit: on weak internet it loads forever.
+  useEffect(() => {
+    if (ready || loadFailed) return;
+    const timer = setTimeout(
+      () => giveUp("LGN-DASHBOARD-TIMEOUT", `${DASHBOARD_TIMEOUT_MS} ms`),
+      DASHBOARD_TIMEOUT_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [ready, loadFailed, webKey, giveUp]);
+
   /** Hands the page a session, then reloads it -- or opens `landingUrl` directly, skipping the hop through /login's own signed-in forward. */
   const pushSession = useCallback((next: Session, landingUrl?: string) => {
     pageTokenRef.current = next.access_token;
+    setReady(false);
     const go = landingUrl
       ? `location.replace(${JSON.stringify(landingUrl)});`
       : "location.reload();";
@@ -256,6 +288,11 @@ function Dashboard({ session }: { session: Session | null }) {
         return;
       }
 
+      if (message.type === "ready") {
+        setReady(true);
+        return;
+      }
+
       if (message.type === "session") {
         // The manager signed in on the dashboard's own page.
         const { accessToken, refreshToken } = message;
@@ -305,19 +342,24 @@ function Dashboard({ session }: { session: Session | null }) {
 
       // session-lost: the page couldn't use the token it had. One fresh try
       // per screen visit; after that, the retry screen instead of a loop.
-      const { data } = await supabase.auth.getSession();
+      const { data, error } = await supabase.auth.getSession();
       if (!data.session) {
+        // Couldn't renew it for lack of internet: that is no reason to log out.
+        if (error && isAuthRetryableFetchError(error)) {
+          giveUp("LGN-DASHBOARD-SESSION", `status ${error.status}, ${error.message}`);
+          return;
+        }
         await signOut();
         return;
       }
       if (recoveriesRef.current >= 1) {
-        setLoadFailed(true);
+        giveUp("LGN-DASHBOARD-SESSION", "the page refused a fresh session");
         return;
       }
       recoveriesRef.current += 1;
       pushSession(data.session, `${MANAGER_DASHBOARD_URL}/manager/pass`);
     },
-    [session, signOut, pushSession, ordinaryBack, t],
+    [session, signOut, pushSession, ordinaryBack, giveUp, t],
   );
 
   // Keep the dashboard in the app; anything else (a help link, say) opens outside it.
@@ -340,6 +382,7 @@ function Dashboard({ session }: { session: Session | null }) {
             recoveriesRef.current = 0;
             pageTokenRef.current = session?.access_token ?? null;
             setStart(startFor(session));
+            setReady(false);
             setLoadFailed(false);
             setWebKey((k) => k + 1);
           }}
@@ -363,9 +406,12 @@ function Dashboard({ session }: { session: Session | null }) {
         onNavigationStateChange={(nav) => {
           canGoBackRef.current = nav.canGoBack;
         }}
-        onError={() => setLoadFailed(true)}
+        onError={({ nativeEvent }) =>
+          giveUp("LGN-DASHBOARD-LOAD", `${nativeEvent.code} ${nativeEvent.description}`)
+        }
         onHttpError={(event) => {
-          if (event.nativeEvent.statusCode >= 500) setLoadFailed(true);
+          const { statusCode } = event.nativeEvent;
+          if (statusCode >= 500) giveUp("LGN-DASHBOARD-HTTP", `status ${statusCode}`);
         }}
         startInLoadingState
         renderLoading={() => (
