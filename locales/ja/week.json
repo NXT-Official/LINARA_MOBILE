@@ -26,7 +26,7 @@
     "restDay2": "休日",
     "mayDayOff": "休みの日",
     "walangNakaSchedule2": "予定なし",
-    "angShiftMoAngRest": "シフトと、予定されている勤務日です。",
+    "angShiftMoAngRest": "予定されているタスクを日ごとに見られます。",
     "forAppointment": "{title} のため",
     "break": " · 休憩 {v1}–{v2}",
     "mulaKay": "{createdByName} から",

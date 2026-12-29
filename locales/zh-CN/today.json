@@ -71,7 +71,7 @@
     "doneOfTotal": "已完成 {done}/{total}",
     "nowAt": "现在 · {time}",
     "utosMeta": "{time} · 来自 {name}",
-    "leftForNextShift": "还剩 {count} 个。会留在你的清单上，下个班次再做。",
+    "leftForNextShift": "还剩 {count} 个。会留在你的清单上。",
     "onHoldCount": "{count} 个暂停中。管理人在 Pass 上能看到。",
     "fromName": "来自 {name}",
     "notesTitle": "私人笔记",

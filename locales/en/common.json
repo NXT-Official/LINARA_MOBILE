@@ -26,6 +26,11 @@
     "title": "Something went wrong",
     "body": "Linara hit a problem on this screen. What you already saved is safe. Try again, or close the app and open it again."
   },
+  "noInternet": {
+    "title": "Please connect to the internet",
+    "body": "Check your Wi-Fi or mobile data, then try again.",
+    "ok": "OK"
+  },
   "startup": {
     "title": "This is taking a while",
     "body": "The internet may be slow. Try again, or log out and sign in again."

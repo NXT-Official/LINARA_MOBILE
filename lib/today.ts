@@ -1,4 +1,5 @@
 import { isWeeklyRestDay } from "./hr-section";
+import { SHIFT_SECTION_ENABLED } from "./shift-section";
 import { tr } from "./i18n/instance";
 
 /**
@@ -121,13 +122,15 @@ export type DayPhase = "rest_day" | "night" | "before_shift" | "on_shift" | "aft
  * Where she is in her own day, for the close. Night is the overnight quiet
  * window (22:00-06:00, lib/availability.ts), which wins over the shift so an
  * early-morning hour reads as rest, not "before your shift". A break counts as
- * on shift here: the day isn't over.
+ * on shift here: the day isn't over. While shifts are hidden the clock never
+ * ends her day.
  */
 export function dayPhase(
   now: Date,
   shift: { shiftStart: string; shiftEnd: string; weeklyRestDay: number },
 ): DayPhase {
   if (isWeeklyRestDay(now, shift.weeklyRestDay)) return "rest_day";
+  if (!SHIFT_SECTION_ENABLED) return "on_shift";
   const h = now.getHours();
   if (h >= 22 || h < 6) return "night";
   const toMin = (t: string) => {

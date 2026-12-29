@@ -3,8 +3,8 @@
  * 2026-12-28: it needs proper legal documents first): My pay, My record, the
  * wage on an invite, GCash or Maya details, leave and day off requests, rest
  * owed, notice and, since the client's follow-up the same day, the weekly rest
- * day. Records already saved are kept; nothing is deleted. Shift hours are
- * scheduling and stay. Same switch as
+ * day. Records already saved are kept; nothing is deleted. Hours and shifts
+ * have their own switch (lib/shift-section.ts), off too. Same switch as
  * ../LINARA/src/lib/hr-section.ts: change both together.
  */
 export const HR_SECTION_ENABLED: boolean = false;

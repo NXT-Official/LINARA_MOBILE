@@ -1,5 +1,6 @@
 import { StyleSheet, View } from "react-native";
 
+import { SHIFT_SECTION_ENABLED } from "@/lib/shift-section";
 import { colors, type } from "@/lib/theme";
 import { formatClockTime } from "@/lib/format";
 import { utosAnswers } from "@/lib/utos";
@@ -34,10 +35,11 @@ export function UtosChip({
       </View>
       <Text style={[type.small, styles.meta]}>
         {t("today.utosMeta", { time: formatClockTime(utos.createdAt), name: utos.senderName })}
-        {utos.afterHours ? t("today.lampasSaOras") : ""}
+        {SHIFT_SECTION_ENABLED && utos.afterHours ? t("today.lampasSaOras") : ""}
       </Text>
 
-      {utos.waiting ? (
+      {/* "Waiting for her next shift" means nothing while shifts are hidden: she can answer. */}
+      {SHIFT_SECTION_ENABLED && utos.waiting ? (
         <Text style={[type.small, styles.waiting]}>
           {t("today.naghihintayMakikitaMoToPagbalik")}
         </Text>

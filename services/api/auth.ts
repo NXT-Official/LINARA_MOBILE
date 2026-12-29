@@ -1,6 +1,7 @@
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 
 import { MANAGER_DASHBOARD_URL } from "@/lib/env";
+import { LoginError } from "@/lib/login-failure";
 import { unregisterForPush } from "@/lib/notifications";
 import { queryClient } from "@/lib/query-client";
 import { clearSavedRecord } from "@/lib/query-persist";
@@ -18,8 +19,12 @@ const MANAGER_USER_TYPES = ["primary_manager", "co_manager", "remote_admin"];
  * for a moment. Its own message is the raw network error ("fetch failed:
  * java.net.UnknownHostException: ..."), KNOWN_GAPS.md O54.
  */
-const unreachable = (error: { status?: number }) =>
-  new Error(error.status === 0 ? tr("serviceError.offline") : tr("serviceError.unreachable"));
+const unreachable = (error: { status?: number; message?: string }) => {
+  const detail = `status ${error.status ?? "none"}, ${error.message ?? ""}`;
+  return error.status === 0
+    ? new LoginError(tr("serviceError.offline"), "LGN-OFFLINE", detail)
+    : new LoginError(tr("serviceError.unreachable"), "LGN-SERVER", detail);
+};
 
 /**
  * The signed-in account's kind, from `user_profiles.user_type`.
@@ -32,7 +37,9 @@ const unreachable = (error: { status?: number }) =>
  * employer who signed up before that mark existed.
  */
 export async function getAccountKind(): Promise<AccountKind | null> {
-  const { data: auth } = await supabase.auth.getUser();
+  const { data: auth, error: authError } = await supabase.auth.getUser();
+  // No answer isn't "no account": a manager offline was taken for a member.
+  if (authError && isAuthRetryableFetchError(authError)) throw unreachable(authError);
   if (!auth.user) return null;
   const { data, error } = await supabase
     .from("user_profiles")
@@ -59,7 +66,12 @@ export async function getAccountKind(): Promise<AccountKind | null> {
  * with no profile is signed straight back out, unless it signed up as an
  * employer (getAccountKind).
  */
-export async function signIn(email: string, password: string): Promise<AccountKind> {
+export async function signIn(
+  email: string,
+  password: string,
+  /** Aborted once the screen stopped waiting: a late failure must not sign out a newer try. */
+  signal?: AbortSignal,
+): Promise<AccountKind> {
   const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
   if (error) {
     if (error.code === "invalid_credentials") {
@@ -76,12 +88,17 @@ export async function signIn(email: string, password: string): Promise<AccountKi
   let kind: AccountKind | null;
   try {
     kind = await getAccountKind();
-  } catch {
-    await supabase.auth.signOut();
-    throw new Error(tr("serviceError.cantCheckAccount"));
+  } catch (err) {
+    if (!signal?.aborted) await supabase.auth.signOut();
+    if (err instanceof LoginError) throw err;
+    throw new LoginError(
+      tr("serviceError.cantCheckAccount"),
+      "LGN-ACCOUNT-CHECK",
+      (err as Error).message,
+    );
   }
   if (!kind) {
-    await supabase.auth.signOut();
+    if (!signal?.aborted) await supabase.auth.signOut();
     throw new Error(
       tr("serviceError.setupUnfinished", {
         site: MANAGER_DASHBOARD_URL.replace(/^https?:\/\//, ""),

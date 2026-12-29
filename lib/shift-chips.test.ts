@@ -3,6 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "./i18n/instance";
 import { restDayLabel, shiftHoursLabel } from "./shift-chips";
 
+// Hours and shifts are hidden (lib/shift-section.ts). ON here keeps their rules
+// tested for the day they come back; shift-section.test.ts tests them off.
+vi.mock("./shift-section", () => ({ SHIFT_SECTION_ENABLED: true }));
+
 // Rest days show and count only while HR does (hr-section.ts). ON keeps that
 // behaviour tested; the "HR hidden" tests turn it off.
 const hr = vi.hoisted(() => ({ on: true }));
